@@ -67,3 +67,10 @@ assert.equal(paidNonworking.ordinaryExtras,4805.78);
 assert.equal(paidNonworking.deductedMinutes,60);
 assert.equal(paidNonworking.deduction,-6407.71);
 assert.equal(bothOnHoliday.holidayPay,38446.26);
+
+const groupedExtras=salaryEstimate({...params,netMinutes:60,remoteMinutes:60,saturdayMinutes:120,saturdayMultiplier:2});
+assert.equal(groupedExtras.paidExtraMinutes,240);
+assert.equal(groupedExtras.paidSaturdayMinutes,120);
+assert.equal(groupedExtras.extraPay,44853.97);
+assert.equal(groupedExtras.saturdays,25630.84);
+assert.equal(salaryEstimate({...params,hasAttendance:false,saturdayMinutes:120,remoteMinutes:60}).paidExtraMinutes,60);

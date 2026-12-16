@@ -114,3 +114,10 @@ dialog::backdrop { background: #0925308c; backdrop-filter: blur(5px); }
 .salary-report th small{white-space:normal}
 .salary-report td:last-child,.salary-report thead th:last-child{text-align:right;white-space:nowrap}
 .salary-report tfoot{font-weight:700;background:var(--accent-soft)}
+
+.extra-panel .saturday-card{margin:.85rem 0;border:1px solid var(--line);border-radius:12px}
+.extras-detail{margin:.55rem 0}
+.remote-tools{margin-top:.85rem}
+.remote-tools .note{margin:.35rem 0 0}
+
+.salary-pdf{margin-top:.8rem}
