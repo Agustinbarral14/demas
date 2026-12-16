@@ -48,3 +48,16 @@ const easter=monthDays('2026-04',[]);
 assert.equal(easter[1].dayType,'holiday');
 assert.equal(monthDays('2025-04',[])[16].dayType,'nonworking');
 assert.equal(monthDays('2026-09',[])[20].dayType,null);
+
+const yearEnd = monthCalculation([
+ {date:'2026-12-24',first:'08:50',last:'13:20'},
+ {date:'2026-12-25',first:'09:00',last:'13:00'},
+ {date:'2026-12-31',first:'09:00',last:'13:00'},
+],{},'2026-12',540,1080,null,new Date(2027,0,2));
+assert.deepEqual(yearEnd.rows.map(({dayType})=>dayType),['nonworking','holiday','nonworking']);
+assert.equal(yearEnd.totals.net,30);
+assert.equal(yearEnd.totals.late,0);
+assert.equal(yearEnd.totals.early,0);
+assert.equal(yearEnd.holiday.minutes,240);
+assert.equal(monthDays('2027-12',[])[23].dayType,'nonworking');
+assert.equal(monthDays('2027-12',[])[30].dayType,'nonworking');

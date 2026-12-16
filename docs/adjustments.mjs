@@ -1,4 +1,4 @@
-import {parseMarks,calculate,validMonth,localDate} from './core.mjs';
+import {parseMarks,calculate,validMonth,localDate} from './core.mjs?v=0.6.5';
 export function mergeCorrections(records,corrections={},today=localDate()){
  const merged=new Map(records.map(r=>[r.date,{...r}]));
  for(const [date,value] of Object.entries(corrections)){
