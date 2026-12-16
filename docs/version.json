@@ -1,5 +1,5 @@
 {
-  "version": "0.6.6",
+  "version": "0.6.7",
   "minimumConnectorVersion": "0.3.6",
-  "message": "DeMás carga los fichajes remotos automáticamente al abrir la página."
+  "message": "Las extras se agrupan por tipo, con un resumen de haberes y un nuevo Excel mensual."
 }

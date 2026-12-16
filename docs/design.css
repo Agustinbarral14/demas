@@ -102,3 +102,15 @@ dialog::backdrop { background: #0925308c; backdrop-filter: blur(5px); }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 .day .remote-day{display:block;font-size:.7rem;line-height:1.15;overflow-wrap:anywhere}
+
+.hours-origin,.salary-report th small{display:block;font-size:.8rem;font-weight:400;color:var(--muted)}
+.salary-report{margin-top:1rem}
+.salary-report h3,.salary-report p{margin:.3rem 0}
+.salary-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:1rem 0}
+.salary-meta div{background:var(--surface);padding:.5rem .65rem;min-width:0}
+.salary-meta dt{color:var(--muted);font-size:.74rem}
+.salary-meta dd{margin:0;font-weight:650}
+.salary-report th,.salary-report td{white-space:normal;text-align:left}
+.salary-report th small{white-space:normal}
+.salary-report td:last-child,.salary-report thead th:last-child{text-align:right;white-space:nowrap}
+.salary-report tfoot{font-weight:700;background:var(--accent-soft)}

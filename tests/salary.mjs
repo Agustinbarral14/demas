@@ -57,5 +57,13 @@ const bothOnHoliday=salaryEstimate({...params,holidayMinutes:120,remoteHolidayMi
 assert.equal(bothOnHoliday.holidays,25630.84);
 assert.equal(bothOnHoliday.remoteHolidays,12815.42);
 assert.equal(bothOnHoliday.remote,9611.57);
-assert.equal(bothOnHoliday.total,1756912.16);
+assert.equal(bothOnHoliday.total,1756912.15);
 assert.equal(salaryEstimate({...params,hasAttendance:false,remoteHolidayMinutes:60}).remoteHolidays,12815.42);
+
+// Las extras de un día no laborable conservan el recargo aunque haya descuentos ordinarios.
+const paidNonworking=salaryEstimate({...params,netMinutes:-30,nonworkingMinutes:30});
+assert.equal(paidNonworking.lenoxExtraMinutes,30);
+assert.equal(paidNonworking.ordinaryExtras,4805.78);
+assert.equal(paidNonworking.deductedMinutes,60);
+assert.equal(paidNonworking.deduction,-6407.71);
+assert.equal(bothOnHoliday.holidayPay,38446.26);
