@@ -1,8 +1,8 @@
-const SITES=new Set(['http://127.0.0.1:43128',"https://agustinbarral14.github.io"]),LENOX='https://empleados.lenoxhr.com';const locks=new Set();
+const SITES=new Set(['http://127.0.0.1:43128',"https://agustinbarral14.github.io"]),LENOX='https://empleados.lenoxhr.com',MARCACIONES=LENOX+'/marcaciones';const locks=new Set();
 function allowedPage(url){try{const u=new URL(url);return SITES.has(u.origin)&&(u.origin==='http://127.0.0.1:43128'||u.pathname.startsWith('/demas/'))}catch{return false}}
 const validMonth=s=>typeof s==='string'&&/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(s);
-async function linkedTab(sourceId,activate=false){const key=`lenox-${sourceId}`;const entry=(await chrome.storage.session.get(key))[key];let tab;if(entry){try{tab=await chrome.tabs.get(entry);if(new URL(tab.url).origin!==LENOX)tab=null}catch{}}
- if(!tab){tab=await chrome.tabs.create({url:LENOX+'/panel',active:activate});await chrome.storage.session.set({[key]:tab.id})}else if(activate)await chrome.tabs.update(tab.id,{active:true});return tab;
+async function linkedTab(sourceId,activate=false){const key=`lenox-${sourceId}`;const entry=(await chrome.storage.session.get(key))[key];let tab;if(entry){try{tab=await chrome.tabs.get(entry);if(new URL(tab.url).origin+new URL(tab.url).pathname!==MARCACIONES)tab=null}catch{}}
+ if(!tab){tab=await chrome.tabs.create({url:MARCACIONES,active:activate});await chrome.storage.session.set({[key]:tab.id})}else if(activate)await chrome.tabs.update(tab.id,{active:true});return tab;
 }
 async function loaded(tabId){const deadline=Date.now()+25000;while(Date.now()<deadline){const tab=await chrome.tabs.get(tabId);if(tab.status==='complete')return tab;await new Promise(r=>setTimeout(r,250))}throw Error('Lenox tardó en abrir. Esperá a que cargue y volvé a sincronizar.')}
 async function reloadComplete(tabId){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{chrome.tabs.onUpdated.removeListener(listener);reject(Error('Lenox tardó en recargar. Volvé a sincronizar.'))},25000);const listener=(id,info)=>{if(id===tabId&&info.status==='complete'){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}};chrome.tabs.onUpdated.addListener(listener);chrome.tabs.reload(tabId).catch(e=>{clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);reject(e)})})}
