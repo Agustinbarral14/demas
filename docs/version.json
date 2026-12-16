@@ -1,5 +1,5 @@
 {
-  "version": "0.6.9",
+  "version": "0.6.10",
   "minimumConnectorVersion": "0.3.6",
-  "message": "Haberes muestra horas extra y de feriados redondeadas, con el tiempo real debajo de cada concepto."
+  "message": "Los importes de extras y feriados se calculan con las horas redondeadas de Haberes."
 }
