@@ -1,5 +1,5 @@
 {
-  "version": "0.6.0",
+  "version": "0.6.1",
   "minimumConnectorVersion": "0.3.2",
-  "message": "Nuevo diseño con saldo en verde salvia, calendario diario y navegación lateral. Sueldo sigue privado."
+  "message": "Horas de feriado por separado, días no laborables sin descuentos y multiplicador de sábados configurable."
 }

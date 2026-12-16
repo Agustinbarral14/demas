@@ -1,12 +1,13 @@
-import {mergeCorrections,monthCalculation,paymentBalance} from './adjustments.mjs?v=0.6.0';
-import {salaryEstimate,WAGE_SOURCE,WAGE_IMAGE,SCALES} from './salary.mjs?v=0.6.0';
+import {hasHolidayCalendar} from './holidays.mjs';
+import {mergeCorrections,monthCalculation,paymentBalance} from './adjustments.mjs?v=0.6.1';
+import {salaryEstimate,DEFAULT_SATURDAY_MULTIPLIER,validSaturdayMultiplier,WAGE_SOURCE,WAGE_IMAGE,SCALES} from './salary.mjs?v=0.6.1';
 import {readWagePhoto} from './wage-photo.mjs?v=0.6.0';
-import {registeredMonths,neighboringMonth,monthDays} from './calendar.mjs?v=0.6.0';
-import {makeXlsx} from './export.mjs?v=0.6.0';
-import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.0';
+import {registeredMonths,neighboringMonth,monthDays} from './calendar.mjs?v=0.6.1';
+import {makeXlsx} from './export.mjs?v=0.6.1';
+import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.1';
 const RESUME_KEY='demas-update-resume';let connectorVersion=null,releaseInfo=null;
-import {monthNames,validMonth,minutes,localDate,parseMarks,calculate,automaticSyncDue} from './core.mjs?v=0.6.0';
-const $=id=>document.getElementById(id);let data=[],active='all',start=540,end=1080,rows=[],totals={},saturday={},source='empty',loadedAt=null,bridge=false,busy=false,connected=false,requestNumber=0;const requests=new Map();
+import {monthNames,validMonth,minutes,localDate,parseMarks,calculate,automaticSyncDue} from './core.mjs?v=0.6.1';
+const $=id=>document.getElementById(id);let data=[],active='all',start=540,end=1080,rows=[],totals={},saturday={},holiday={},source='empty',loadedAt=null,bridge=false,busy=false,connected=false,requestNumber=0;const requests=new Map();
 let accountName='',corrections={},extraOverrides={},payments={},editing=null;
 function personalKey(){return 'demas-personal-v1:'+encodeURIComponent(accountName||'unidentified')}
 function cleanSavedCorrections(){
@@ -35,30 +36,43 @@ document.addEventListener('click',e=>{if(!e.target.closest('.month-picker'))clos
 $('month-select').addEventListener('change',()=>{setMonth($('month-select').value);setFilter('all');compute();renderMonths()});
 function currentMonth(){const value=localDate().slice(0,7);setMonth(value);active='all';renderMonths();compute();setFilter('all')}
 function setFilter(value,scroll=false){active=value;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===active)));renderTable();if(scroll)$('details').open=true;if(scroll)$('details').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}
-function compute(){if(!validMonth($('from').value)||!validMonth($('to').value))return;({rows,totals,saturday}=monthCalculation(data,corrections,$('from').value,start,end,extraOverrides[$('from').value]??null));render()}
+function compute(){if(!validMonth($('from').value)||!validMonth($('to').value))return;({rows,totals,saturday,holiday}=monthCalculation(data,corrections,$('from').value,start,end,extraOverrides[$('from').value]??null));render()}
 function render(){const from=$('from').value,to=$('to').value,has=rows.length>0||extraOverrides[from]!==undefined,lateN=rows.filter(r=>r.late>0).length,earlyN=rows.filter(r=>r.early>0).length;
- $('saturday-value').innerHTML=has?duration(saturday.minutes):'—';$('saturday-count').textContent=(saturday.days||0)+' '+(saturday.days===1?'sábado':'sábados')+(saturday.pending?' · '+saturday.pending+' pendiente(s)':'');
- $('saturday-rows').innerHTML=rows.filter(r=>r.saturday).map(r=>'<tr><td>'+dateLabel(r.date)+'</td><td>'+r.first+'</td><td>'+(r.last||'Pendiente')+'</td><td>'+plain(r.saturdayMinutes)+(r.pending?' · Provisional':'')+'</td></tr>').join('');
+ for (const [id,summary,selected,minutesKey] of [
+  ['saturday',saturday,rows.filter(r=>r.saturday),'saturdayMinutes'],
+  ['holiday',holiday,rows.filter(r=>r.dayType==='holiday'),'holidayMinutes']
+ ]) {
+  $(id+'-card').hidden = !summary.days;
+  $(id+'-value').innerHTML = duration(summary.minutes);
+  $(id+'-count').textContent = summary.days+' '+(summary.days===1?'día':'días')+(summary.pending?' · '+summary.pending+' pendiente(s)':'');
+  $(id+'-rows').innerHTML = selected.map(r=>'<tr><td>'+dateLabel(r.date)+'</td><td>'+r.first+'</td><td>'+(r.last||'Pendiente')+'</td><td>'+plain(r[minutesKey])+(r.pending?' · Provisional':'')+'</td></tr>').join('');
+ }
+ $('holiday-coverage').hidden = hasHolidayCalendar(from);
  $('period-title').textContent=from===to?monthLabel(from):`${monthLabel(from)} a ${monthLabel(to)}`;
  $('coverage').textContent=has?`${rows.length} ${rows.length===1?'día registrado':'días registrados'}${rows.some(r=>r.ongoing)?' · Hoy, en curso':''}`:source==='lenox'?'Lenox no muestra marcaciones en el período consultado.':'No hay marcaciones cargadas para este período.';
  for(const[id,n,sign]of[['extra-value',totals.extra,'+'],['late-value',totals.late,'−'],['early-value',totals.early,'−']])$(id).innerHTML=has?duration(n,sign):'—';
  $('net-value').innerHTML=has?`${totals.net>0?'+':totals.net<0?'−':''}${duration(Math.abs(totals.net))}`:'—';$('net-value').style.color=totals.net<0?'var(--balance-negative)':'var(--balance-positive)';
- $('before-label').innerHTML=`Antes de las ${$('start').value}<b>${has?plain(totals.before):'—'}</b>`;$('after-label').innerHTML=`Después de las ${$('end').value}<b>${has?plain(totals.after):'—'}</b>`;
+ const nonworking = rows.filter(r=>r.dayType==='nonworking');
+ const nonworkingBefore = nonworking.reduce((total,r)=>total+r.before,0);
+ const nonworkingAfter = nonworking.reduce((total,r)=>total+r.after,0);
+ $('nonworking-extra').hidden = !(nonworkingBefore+nonworkingAfter);
+ $('nonworking-extra').innerHTML = `Extras de días no laborables<b>${plain(nonworkingBefore+nonworkingAfter)}</b>`;
+ $('before-label').innerHTML=`Antes de las ${$('start').value}<b>${has?plain(totals.before-nonworkingBefore):'—'}</b>`;$('after-label').innerHTML=`Después de las ${$('end').value}<b>${has?plain(totals.after-nonworkingAfter):'—'}</b>`;
  $('late-caption').textContent=`Después de las ${$('start').value}`;$('early-caption').textContent=`Antes de las ${$('end').value}`;$('schedule-label').textContent=`${$('start').value} a ${$('end').value}`;
  $('late-count').textContent=has?count(lateN):'—';$('early-count').textContent=has?count(earlyN):'—';$('all-count').textContent=monthDays(from,rows).length;$('tab-late-count').textContent=lateN;$('tab-early-count').textContent=earlyN;
  const chartRows=monthDays(from,rows),offset=(new Date(from+'-01T12:00:00Z').getUTCDay()+6)%7;
  const compact=n=>Math.abs(n)>=60?Math.floor(Math.abs(n)/60)+' h'+(Math.abs(n)%60?' '+Math.abs(n)%60:''):Math.abs(n)+' min';
  $('chart').innerHTML='<span class="calendar-spacer" style="grid-column:span '+offset+'" '+(!offset?'hidden':'')+'></span>'+chartRows.map(r=>{
-  const value=r.saturday?r.saturdayMinutes:r.before+r.after-r.late-r.early;
-  const tone=r.saturday?'saturday':value<0?'minus':value>0?'plus':'neutral';
-  const text=dateLabel(r.date)+(r.hasMarks?' · '+r.first+' a '+(r.last||'pendiente')+' · '+(r.saturday?'Sábado, por separado: ':'Saldo: ')+(value<0?'−':value>0?'+':'')+compact(value)+(r.pending?' · Provisional':''):' · Sin fichajes');
-  return '<button type="button" class="day '+tone+(r.hasMarks?'':' no-marks')+(r.date===localDate()?' today':'')+'" data-calendar-day="'+r.date+'" aria-label="'+text+'" data-tooltip="'+text+'"><span class="day-number">'+Number(r.date.slice(8))+'</span><strong>'+(r.hasMarks?(r.pending?(r.ongoing?'En curso':'Pendiente'):(value<0?'−':value>0&&!r.saturday?'+':'')+compact(value)):'—')+'</strong></button>';
+  const value=r.dayType==='holiday'?r.holidayMinutes||0:r.saturday?r.saturdayMinutes:r.before+r.after-r.late-r.early;
+  const tone=r.saturday||r.dayType==='holiday'?'saturday':value<0?'minus':value>0?'plus':'neutral';
+  const text=dateLabel(r.date)+(r.dayType==='holiday'?' · Feriado nacional':r.dayType==='nonworking'?' · Día no laborable':'')+(r.hasMarks?' · '+r.first+' a '+(r.last||'pendiente')+' · '+(r.dayType==='holiday'?'Horas de feriado: ':r.saturday?'Sábado, por separado: ':'Saldo: ')+(value<0?'−':value>0?'+':'')+compact(value)+(r.pending?' · Provisional':''):' · Sin fichajes');
+  return '<button type="button" class="day '+tone+(r.hasMarks?'':' no-marks')+(r.date===localDate()?' today':'')+'" data-calendar-day="'+r.date+'" aria-label="'+text+'" data-tooltip="'+text+'"><span class="day-number">'+Number(r.date.slice(8))+'</span><strong>'+(r.hasMarks?(r.pending?(r.ongoing?'En curso':'Pendiente'):(value<0?'−':value>0&&!r.saturday&&r.dayType!=='holiday'?'+':'')+compact(value)):'—')+'</strong></button>';
  }).join('');
  $('extra-adjusted').hidden=extraOverrides[from]===undefined;$('edit-extra').disabled=false;
  $('chart-foot').classList.toggle('hidden',!has);$('clear-data').classList.toggle('hidden',!data.length);renderTable();renderEnhancements();renderSalary();
 }
 function renderTable(){const visible=active==='all'?monthDays($('from').value,rows):rows.filter(r=>r[active]>0);const columns=active==='all'?['Fecha','Primer fichaje','Último fichaje','Extras','Tarde','Salida anticipada']:active==='late'?['Fecha','Hora de llegada','Horario esperado','Tiempo tarde']:['Fecha','Último fichaje','Horario esperado','Tiempo anticipado'];$('thead').innerHTML=`<tr>${columns.map(c=>`<th scope="col">${c}</th>`).join('')}</tr>`;
- $('tbody').innerHTML=visible.map(r=>{const future=r.date>localDate();const edit=future?'':`<button class="edit-fichajes" data-edit-day="${r.date}" aria-label="Editar primer y último fichaje del ${dateLabel(r.date)}" title="Editar primer y último fichaje">Editar fichajes</button>`;const first=`<span class="mark-cell">${r.first||'—'}${active==='all'?'':edit}</span>`,last=r.hasMarks===false?'—':r.last||'Pendiente';const date=dateLabel(r.date)+(r.manual?'<small class="manual-mark"> · Corregido</small>':'')+(r.hasMarks===false?'':reviewMarkup(r));const cells=active==='all'?[date,first,last,r.saturday?'<span class="caption">Sábado · por separado</span>':`<span class="green">+${plain(r.before+r.after)}</span>`,r.late?`<span class="event late">−${plain(r.late)}</span>`:'—',r.pending?'<span class="caption">En revisión</span>':r.early?`<span class="event">−${plain(r.early)}</span>`:'—']:active==='late'?[date,first,$('start').value,`<span class="event late">−${plain(r.late)}</span>`]:[date,`<span class="mark-cell">${last}${edit}</span>`,$('end').value,`<span class="event">−${plain(r.early)}</span>`];return active==='all'?`<tr data-date="${r.date}"><td>${date}</td><td colspan="2"><div class="fichaje-pair" role="group" aria-label="Primer y último fichaje del ${dateLabel(r.date)}"><span>${r.first||'—'}</span>${edit||'<span></span>'}<span>${last}</span></div></td>${cells.slice(3).map(c=>`<td>${c}</td>`).join('')}</tr>`:`<tr>${cells.map(c=>`<td>${c}</td>`).join('')}</tr>`}).join('');$('table').classList.toggle('hidden',!visible.length);$('empty').classList.toggle('hidden',!!visible.length);$('empty').innerHTML=!rows.length?'<strong>Sin marcaciones disponibles</strong><p>Conectá Lenox para consultar este mes.</p>':active==='late'?'<strong>No hubo llegadas tarde</strong><p>Los primeros fichajes están dentro del horario de referencia.</p>':'<strong>No hay salidas anticipadas confirmadas</strong><p>Hoy y los días sin último fichaje siguen pendientes.</p>';
+ $('tbody').innerHTML=visible.map(r=>{const future=r.date>localDate();const edit=future?'':`<button class="edit-fichajes" data-edit-day="${r.date}" aria-label="Editar primer y último fichaje del ${dateLabel(r.date)}" title="Editar primer y último fichaje">Editar fichajes</button>`;const first=`<span class="mark-cell">${r.first||'—'}${active==='all'?'':edit}</span>`,last=r.hasMarks===false?'—':r.last||'Pendiente';const date=dateLabel(r.date)+(r.dayType==='holiday'?' · Feriado':r.dayType==='nonworking'?' · No laborable':'')+(r.manual?'<small class="manual-mark"> · Corregido</small>':'')+(r.hasMarks===false?'':reviewMarkup(r));const cells=active==='all'?[date,first,last,r.dayType==='holiday'?'<span class="caption">Feriado · por separado</span>':r.saturday?'<span class="caption">Sábado · por separado</span>':`<span class="green">+${plain(r.before+r.after)}</span>`,r.late?`<span class="event late">−${plain(r.late)}</span>`:'—',r.pending?'<span class="caption">En revisión</span>':r.early?`<span class="event">−${plain(r.early)}</span>`:'—']:active==='late'?[date,first,$('start').value,`<span class="event late">−${plain(r.late)}</span>`]:[date,`<span class="mark-cell">${last}${edit}</span>`,$('end').value,`<span class="event">−${plain(r.early)}</span>`];return active==='all'?`<tr data-date="${r.date}"><td>${date}</td><td colspan="2"><div class="fichaje-pair" role="group" aria-label="Primer y último fichaje del ${dateLabel(r.date)}"><span>${r.first||'—'}</span>${edit||'<span></span>'}<span>${last}</span></div></td>${cells.slice(3).map(c=>`<td>${c}</td>`).join('')}</tr>`:`<tr>${cells.map(c=>`<td>${c}</td>`).join('')}</tr>`}).join('');$('table').classList.toggle('hidden',!visible.length);$('empty').classList.toggle('hidden',!!visible.length);$('empty').innerHTML=!rows.length?'<strong>Sin marcaciones disponibles</strong><p>Conectá Lenox para consultar este mes.</p>':active==='late'?'<strong>No hubo llegadas tarde</strong><p>Los primeros fichajes están dentro del horario de referencia.</p>':'<strong>No hay salidas anticipadas confirmadas</strong><p>Hoy y los días sin último fichaje siguen pendientes.</p>';
 }
 for(const id of['from','to'])$(id).addEventListener('change',()=>{if(!validMonth($(id).value)){ $(id).reportValidity();return }if(!validMonth($('from').value)||!validMonth($('to').value))return;if($('from').value>$('to').value)$(id==='from'?'to':'from').value=$(id).value;compute();if(connected)sync()});
 for(const id of['start','end'])$(id).addEventListener('change',()=>{try{const a=minutes($('start').value),b=minutes($('end').value);if(b<=a)throw Error();start=a;end=b;$('schedule-error').classList.add('hidden');compute()}catch{$('schedule-error').classList.remove('hidden')}});
@@ -97,8 +111,26 @@ function reviewMarkup(row){const reason=reviewReason(row);return reason?`<detail
 function setupSalary(){
  $('salary-category').replaceChildren(new Option('Elegí tu categoría',''),...Array.from({length:10},(_,i)=>new Option('Categoría '+(i+1),String(i+1))));
  $('salary-hire').max=localDate().slice(0,7);
- try{const saved=JSON.parse(localStorage.getItem('demas-salary-settings')||'null');if(saved){$('salary-category').value=String(saved.category||'');$('salary-hire').value=(saved.hireDate||'').slice(0,7)}}catch{}
- for(const id of ['salary-category','salary-hire'])$(id).addEventListener('change',()=>{try{localStorage.setItem('demas-salary-settings',JSON.stringify({category:$('salary-category').value,hireDate:$('salary-hire').value}))}catch{}renderSalary()});
+ const multiplier = $('saturday-multiplier');
+ let saturdayMultiplier = DEFAULT_SATURDAY_MULTIPLIER;
+ try {
+  const saved = JSON.parse(localStorage.getItem('demas-salary-settings') || 'null');
+  if (saved) {
+   $('salary-category').value = String(saved.category || '');
+   $('salary-hire').value = (saved.hireDate || '').slice(0,7);
+   if (validSaturdayMultiplier(saved.saturdayMultiplier)) saturdayMultiplier = saved.saturdayMultiplier;
+  }
+ } catch {}
+ multiplier.value = String(saturdayMultiplier);
+ for (const id of ['salary-category','salary-hire','saturday-multiplier']) $(id).addEventListener('change', () => {
+  if (validSaturdayMultiplier(multiplier.valueAsNumber)) {
+   saturdayMultiplier = multiplier.valueAsNumber;
+   try {
+    localStorage.setItem('demas-salary-settings',JSON.stringify({category:$('salary-category').value,hireDate:$('salary-hire').value,saturdayMultiplier}));
+   } catch {}
+  }
+  renderSalary();
+ });
  $('salary-open').addEventListener('click',()=>{$('salary-panel').showModal()});
  $('salary-source').href=WAGE_SOURCE;$('salary-table').href=WAGE_IMAGE;
  try{const saved=JSON.parse(localStorage.getItem('demas-wage-photo')||'[]');photoScales=checkedScales(saved);wageScales=mergeWages(SCALES,photoScales)}catch{}
@@ -133,19 +165,25 @@ async function readPhoto(pasted){
 function renderSalary(){
  const category=Number($('salary-category').value),hireDate=$('salary-hire').value;
  $('salary-result').hidden=true;
+ const saturdayMultiplier = $('saturday-multiplier').valueAsNumber;
+ if (!validSaturdayMultiplier(saturdayMultiplier)) {
+  $('salary-status').textContent = 'Ingresá un multiplicador de sábado mayor que cero.';
+  return;
+ }
  if(!category||!hireDate){$('salary-status').textContent='Elegí tu categoría y fecha de ingreso para calcular.';return}
  try{
  const lateCount=rows.filter(r=>!r.saturday&&r.late>0).length,earlyCount=rows.filter(r=>!r.saturday&&r.early>0).length;
- const r=salaryEstimate({month:$('from').value,category,hireDate:hireDate+'-01',netMinutes:totals.net||0,saturdayMinutes:saturday.minutes||0,lateCount,earlyCount,hasAttendance:rows.length>0&&(source==='lenox'||rows.some(r=>r.manual)),scales:wageScales});
+ const r=salaryEstimate({month:$('from').value,category,hireDate:hireDate+'-01',netMinutes:totals.net||0,saturdayMinutes:saturday.minutes||0,saturdayMultiplier,lateCount,earlyCount,hasAttendance:rows.length>0&&(source==='lenox'||rows.some(r=>r.manual)),scales:wageScales});
  const money=n=>n.toLocaleString('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:2,maximumFractionDigits:2});
  $('salary-result').hidden=false;$('salary-total').textContent=money(r.total);$('salary-total-label').textContent=r.hasAttendance?'Sueldo neto estimado':'Subtotal sin asistencia';
  $('salary-month').textContent=monthLabel(r.month);$('salary-scale').textContent=(r.carried?'Última escala disponible: ':'Escala: ')+monthLabel(r.scaleMonth)+(r.method==='photo'?' · Foto revisada por vos':'');
  for(const[id,url]of [['salary-source',r.source],['salary-table',r.image]]){$(id).hidden=r.method==='photo';try{const parsed=new URL(url);if(parsed.protocol==='https:'&&parsed.hostname==='fgb.org.ar')$(id).href=parsed.href}catch{}}
  $('salary-rate').textContent=money(r.rate)+' / h';
  $('salary-paid').value=payments[r.month]===undefined?'':String(payments[r.month]);const remaining=paymentBalance(r.total,payments[r.month]||0);$('salary-remaining-label').textContent=remaining<0?'Cobrado de más':'Falta cobrar';$('salary-remaining').textContent=money(Math.abs(remaining));$('salary-remaining').style.color=remaining<0?'var(--red)':'var(--green)';
- const entries=[['Sueldo base',`9 h × ${r.days} días de lunes a viernes`,r.base],['Presentismo · 25%',!r.hasAttendance?'Falta leer las marcaciones':`${lateCount} llegadas tarde · ${earlyCount} salidas anticipadas${!r.eligible?' · No corresponde':r.provisional?' · Provisional':' · Corresponde'}`,r.presentism],[r.extra<0?'Descuento de saldo':'Saldo de horas extra',r.hasAttendance?`${totals.net<0?'−':''}${plain(totals.net||0)} × hora${totals.net>0?' × 1,5':''}`:'Falta leer las marcaciones',r.extra],['Horas extra de sábados',r.hasAttendance?`${plain(saturday.minutes||0)} × hora × 2`:'Falta leer las marcaciones',r.saturdays],['Antigüedad',`${r.years} años completos × ${money(r.seniorityRate)}`,r.seniority]];
+ const entries=[['Sueldo base',`9 h × ${r.days} días de lunes a viernes`,r.base],['Presentismo · 25%',!r.hasAttendance?'Falta leer las marcaciones':`${lateCount} llegadas tarde · ${earlyCount} salidas anticipadas${!r.eligible?' · No corresponde':r.provisional?' · Provisional':' · Corresponde'}`,r.presentism],[r.extra<0?'Descuento de saldo':'Saldo de horas extra',r.hasAttendance?`${totals.net<0?'−':''}${plain(totals.net||0)} × hora${totals.net>0?' × 1,5':''}`:'Falta leer las marcaciones',r.extra],['Horas extra de sábados',r.hasAttendance?`${plain(saturday.minutes||0)} × hora × ${saturdayMultiplier.toLocaleString('es-AR')}`:'Falta leer las marcaciones',r.saturdays],['Antigüedad',`${r.years} años completos × ${money(r.seniorityRate)}`,r.seniority]];
  $('salary-breakdown').replaceChildren(...entries.map(([label,note,value])=>{const div=document.createElement('div');div.className='salary-line';const description=document.createElement('span'),b=document.createElement('b'),small=document.createElement('small'),amount=document.createElement('strong');b.textContent=label;small.textContent=note;amount.textContent=money(value);if(value<0)amount.className='red';description.append(b,small);div.append(description,amount);return div}));
  const notes=[];if(!r.hasAttendance)notes.push('Sin marcaciones: presentismo y extras no están incluidos.');else if(r.provisional)notes.push('Mes en curso: base del mes completo y fichajes leídos hasta ahora; presentismo provisional.');
+ if(holiday.minutes)notes.push('Horas de feriado por separado: '+plain(holiday.minutes)+'. El importe del feriado queda fuera de la estimación.');
  if(rows.some(x=>x.pending||reviewReason(x)))notes.push('Hay fichajes en curso o para revisar; pueden cambiar el importe.');
  if(r.carried)notes.push('Se mantiene la última escala disponible hasta que se lea una nueva tabla de FGB.');
  notes.push('Antigüedad al '+dateLabel(r.reference)+'. Estimación según tus reglas, sin aportes, retenciones ni otros conceptos.');
@@ -155,7 +193,7 @@ function renderSalary(){
 function renderEnhancements(){
  const has=rows.length>0||extraOverrides[$('from').value]!==undefined;
  $('net-formula').textContent=has?`${plain(totals.extra)} extra − ${plain(totals.late)} tarde − ${plain(totals.early)} salida anticipada = ${totals.net<0?'−':totals.net>0?'+':''}${plain(totals.net)}`:'';
- $('saturday-card').hidden=!saturday.days;$('saturday-empty').hidden=!!saturday.days;
+ $('saturday-empty').hidden=!!saturday.days;
  const reviewCount=rows.filter(r=>reviewReason(r)).length;
  $('review-note').textContent=reviewCount?`${reviewCount} ${reviewCount===1?'día para revisar':'días para revisar'}. Se señalan fichajes sin salida y descuentos de 2 horas o más; pueden ser correctos. El saldo conserva las reglas habituales.`:'El detalle usa el primer y último fichaje de cada día.';
  if(extraOverrides[$('from').value]!==undefined)$('review-note').textContent+=' Extras del mes ajustadas manualmente. El detalle y el calendario conservan los minutos de cada fichaje; el ajuste figura en Resumen del Excel.';
@@ -165,7 +203,7 @@ function renderEnhancements(){
 function shiftMonth(delta){const value=neighboringMonth($('from').value,delta,mergeCorrections(data,corrections));if(!value)return;setMonth(value);setFilter('all');compute();renderMonths()}
 $('previous-month').addEventListener('click',()=>shiftMonth(-1));$('next-month').addEventListener('click',()=>shiftMonth(1));
 function downloadExport(content,type,extension){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=`demas-${$('from').value}.${extension}`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
-$('export-excel').addEventListener('click',()=>downloadExport(makeXlsx(monthDays($('from').value,rows),{...totals,saturday:saturday.minutes||0},accountName),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx'));
+$('export-excel').addEventListener('click',()=>downloadExport(makeXlsx(monthDays($('from').value,rows),{...totals,saturday:saturday.minutes||0,holiday:holiday.minutes||0},accountName),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx'));
 function showChartTooltip(event){const day=event.target.closest('.day');if(!day)return;const tooltip=$('chart-tooltip');tooltip.textContent=day.dataset.tooltip;tooltip.hidden=false;const box=day.getBoundingClientRect();tooltip.style.left=Math.max(12,Math.min(box.left+box.width/2-150,innerWidth-312))+'px';tooltip.style.top=Math.max(12,box.top-64)+'px'}
 $('chart').addEventListener('pointerover',showChartTooltip);$('chart').addEventListener('focusin',showChartTooltip);
 $('chart').addEventListener('pointerleave',()=>{$('chart-tooltip').hidden=true});$('chart').addEventListener('focusout',()=>{$('chart-tooltip').hidden=true});
