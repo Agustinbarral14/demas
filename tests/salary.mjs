@@ -22,3 +22,12 @@ console.log('Salary checks passed: weekdays, source month, all categories, prese
 
 assert.equal(salaryEstimate({...params,saturdayMultiplier:2}).saturdays,25630.84);
 assert.throws(()=>salaryEstimate({...params,saturdayMultiplier:0}));
+
+const workedHoliday=salaryEstimate({...params,holidayMinutes:90});
+assert.equal(workedHoliday.holidays,19223.13);
+assert.equal(workedHoliday.total,1728077.46);
+assert.equal(workedHoliday.saturdays,r.saturdays);
+assert.equal(workedHoliday.extra,r.extra);
+assert.equal(salaryEstimate({...params,holidayMinutes:0}).total,r.total);
+assert.equal(salaryEstimate({...params,holidayMinutes:90,hasAttendance:false}).holidays,0);
+assert.throws(()=>salaryEstimate({...params,holidayMinutes:-1}));
