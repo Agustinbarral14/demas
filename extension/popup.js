@@ -10,7 +10,7 @@ $('sync').addEventListener('click',async()=>{if(!extension)return;$('sync').disa
 async function init(){
  if(!extension){showTheme(localStorage.getItem('demas-popup-preview-theme')||'light');$('connection').textContent='Vista previa del conector';$('lenox-state').textContent='Lenox · Estado disponible en Chrome';$('status').textContent='Abrí este panel desde la extensión para sincronizar.';return}
  try{const saved=await chrome.storage.local.get(['demasTheme','demasLastSync']);showTheme(saved.demasTheme||'light');const last=saved.demasLastSync;if(last?.at&&Number.isFinite(last.at)){$('last-sync').textContent=new Date(last.at).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});$('sync-detail').textContent=Number.isFinite(last.markCount)?`${last.markCount} fichajes leídos`:'Lectura completada'}
- const tabs=await chrome.tabs.query({url:'https://cloud.lenoxhr.com/*'});$('lenox-state').textContent=tabs.length?'Lenox abierta · Usá tu sesión habitual':'Lenox se abrirá al sincronizar';
+ const tabs=await chrome.tabs.query({url:'https://empleados.lenoxhr.com/*'});$('lenox-state').textContent=tabs.length?'Lenox abierta · Usá tu sesión habitual':'Lenox se abrirá al sincronizar';
  const tab=await appTab();if(tab){try{const state=await chrome.tabs.sendMessage(tab.id,{source:'demas-popup',action:'STATUS'});if(state?.theme)showTheme(state.theme)}catch{}}
  $('sync').disabled=false;
  }catch{$('status').textContent='No se pudo comprobar la conexión. Abrí DeMás para continuar.'}
