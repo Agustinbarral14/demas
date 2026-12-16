@@ -23,21 +23,28 @@ export const NATIONAL_HOLIDAY_MULTIPLIER = 2;
 export function validSaturdayMultiplier(value) {
  return Number.isFinite(value) && value > 0;
 }
-export function salaryEstimate({month,category,hireDate,netMinutes=0,saturdayMinutes=0,holidayMinutes=0,remoteMinutes=0,remoteHolidayMinutes=0,saturdayMultiplier=DEFAULT_SATURDAY_MULTIPLIER,lateCount=0,earlyCount=0,hasAttendance=false,today=localDate(),scales=SCALES}){
+export function salaryEstimate({month,category,hireDate,netMinutes=0,nonworkingMinutes=0,saturdayMinutes=0,holidayMinutes=0,remoteMinutes=0,remoteHolidayMinutes=0,saturdayMultiplier=DEFAULT_SATURDAY_MULTIPLIER,lateCount=0,earlyCount=0,hasAttendance=false,today=localDate(),scales=SCALES}){
  if(!validMonth(month)||!Number.isInteger(category)||category<1||category>10)throw Error('Elegí una categoría del 1 al 10.');
  if(!validSaturdayMultiplier(saturdayMultiplier))throw Error('Ingresá un multiplicador de sábado mayor que cero.');
  const scale=scales.filter(s=>s.month<=month).sort((a,b)=>a.month.localeCompare(b.month)).at(-1);
  if(!scale)throw Error('Todavía no hay una escala verificada para este mes.');
- for(const n of [netMinutes,saturdayMinutes,holidayMinutes,remoteMinutes,remoteHolidayMinutes,lateCount,earlyCount])if(!Number.isFinite(n))throw Error('Los datos de asistencia no son válidos.');
- if(saturdayMinutes<0||holidayMinutes<0||remoteMinutes<0||remoteHolidayMinutes<0||lateCount<0||earlyCount<0||!Number.isInteger(lateCount)||!Number.isInteger(earlyCount))throw Error('Los contadores no son válidos.');
+ for(const n of [netMinutes,nonworkingMinutes,saturdayMinutes,holidayMinutes,remoteMinutes,remoteHolidayMinutes,lateCount,earlyCount])if(!Number.isFinite(n))throw Error('Los datos de asistencia no son válidos.');
+ if(nonworkingMinutes<0||saturdayMinutes<0||holidayMinutes<0||remoteMinutes<0||remoteHolidayMinutes<0||lateCount<0||earlyCount<0||!Number.isInteger(lateCount)||!Number.isInteger(earlyCount))throw Error('Los contadores no son válidos.');
  const[y,m]=month.split('-').map(Number),last=`${month}-${String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,'0')}`;
  const reference=today<last?today:last,years=serviceYears(hireDate,reference),rate=scale.hourly[category],days=weekdays(month);
  const money=n=>Math.round((n+Number.EPSILON)*100)/100;
  const base=money(rate*9*days),eligible=hasAttendance&&lateCount<=4&&earlyCount<=3,presentism=eligible?money(base*.25):0;
- const extra=hasAttendance?money(netMinutes/60*rate*(netMinutes>0?1.5:1)):0;
- const remoteHolidays = money(remoteHolidayMinutes/60*rate*NATIONAL_HOLIDAY_MULTIPLIER);
+ const regularNet = hasAttendance ? netMinutes-nonworkingMinutes : 0;
+ const lenoxExtraMinutes = Math.max(0,regularNet)+(hasAttendance?nonworkingMinutes:0);
+ const lenoxHolidayMinutes = hasAttendance ? holidayMinutes : 0;
+ const deductedMinutes = Math.max(0,-regularNet);
+ const deduction = money(-deductedMinutes/60*rate);
+ const extra = money(lenoxExtraMinutes/60*rate*REMOTE_MULTIPLIER+deduction);
  const remote = money(remoteMinutes/60*rate*REMOTE_MULTIPLIER);
- const holidays = hasAttendance ? money(holidayMinutes/60*rate*NATIONAL_HOLIDAY_MULTIPLIER) : 0;
+ const holidays = money(lenoxHolidayMinutes/60*rate*NATIONAL_HOLIDAY_MULTIPLIER);
+ const remoteHolidays = money(remoteHolidayMinutes/60*rate*NATIONAL_HOLIDAY_MULTIPLIER);
+ const ordinaryExtras = money((lenoxExtraMinutes+remoteMinutes)/60*rate*REMOTE_MULTIPLIER);
+ const holidayPay = money((lenoxHolidayMinutes+remoteHolidayMinutes)/60*rate*NATIONAL_HOLIDAY_MULTIPLIER);
  const saturdays=hasAttendance?money(saturdayMinutes/60*rate*saturdayMultiplier):0,seniority=money(scale.seniority*years);
- return {month,scaleMonth:scale.month,source:scale.source||WAGE_SOURCE,image:scale.image||WAGE_IMAGE,method:scale.method||'verified',carried:scale.month!==month,rate,days,years,reference,base,eligible,presentism,extra,saturdays,holidays,remote,remoteHolidays,seniority,seniorityRate:scale.seniority,total:money(base+presentism+extra+saturdays+holidays+remote+remoteHolidays+seniority),hasAttendance,provisional:month>=today.slice(0,7)};
+ return {month,scaleMonth:scale.month,source:scale.source||WAGE_SOURCE,image:scale.image||WAGE_IMAGE,method:scale.method||'verified',carried:scale.month!==month,rate,days,years,reference,base,eligible,presentism,extra,saturdays,holidays,remote,remoteHolidays,ordinaryExtras,holidayPay,lenoxExtraMinutes,lenoxHolidayMinutes,deductedMinutes,deduction,seniority,seniorityRate:scale.seniority,total:money(base+presentism+ordinaryExtras+deduction+saturdays+holidayPay+seniority),hasAttendance,provisional:month>=today.slice(0,7)};
 }
