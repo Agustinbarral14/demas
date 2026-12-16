@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
   "name": "DeMás · Conector Lenox",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Lee tus marcaciones visibles en Lenox y las muestra en DeMás, sin pedir ni copiar tu contraseña.",
   "permissions": [
     "scripting",
     "storage"
   ],
   "host_permissions": [
-    "https://cloud.lenoxhr.com/*",
+    "https://empleados.lenoxhr.com/*",
     "https://agustinbarral14.github.io/demas/*",
     "http://127.0.0.1/*"
   ],
