@@ -1,5 +1,5 @@
 {
-  "version": "0.6.5",
+  "version": "0.6.6",
   "minimumConnectorVersion": "0.3.6",
-  "message": "El 24 y el 31 de diciembre cuentan como días no laborables de la empresa, con jornada paga completa."
+  "message": "DeMás carga los fichajes remotos automáticamente al abrir la página."
 }
