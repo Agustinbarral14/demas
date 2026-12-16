@@ -1,4 +1,4 @@
-DeMás — Conector Chrome 0.3.6
+DeMás — Conector Chrome 0.3.7
 
 1. Extraé el ZIP.
 2. Abrí chrome://extensions en Chrome. Activá Modo de desarrollador.
@@ -17,3 +17,5 @@ Versión 0.3.4: nuevo panel con estilo DeMás, modo claro/oscuro, última lectur
 Versión 0.3.5: abre https://empleados.lenoxhr.com/panel y usa ese dominio para la conexión. Si actualizás una instalación existente, reemplazá los archivos, recargá la extensión en chrome://extensions y aceptá el permiso para el nuevo dominio si Chrome lo solicita. Después recargá DeMás.
 
 Versión 0.3.6: abre Marcaciones y lee el Historial del nuevo portal de Lenox. Actualizá los archivos de la extensión, recargala en chrome://extensions y volvé a cargar DeMás.
+
+Versión 0.3.7: permite importar fichajes remotos visibles en el Portal de Personal. Requiere permiso de Chrome para ese dominio. Primero iniciá sesión y abrí Fichaje remoto en una pestaña. En DeMás elegí Fichaje remoto e Importar fichajes.
