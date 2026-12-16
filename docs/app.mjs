@@ -5,7 +5,7 @@ import {salaryEstimate,DEFAULT_SATURDAY_MULTIPLIER,NATIONAL_HOLIDAY_MULTIPLIER,v
 import {readWagePhoto} from './wage-photo.mjs?v=0.6.0';
 import {registeredMonths,neighboringMonth,monthDays} from './calendar.mjs?v=0.6.5';
 import {makeXlsx} from './export.mjs?v=0.6.1';
-import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.5';
+import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.6';
 const RESUME_KEY='demas-update-resume';let connectorVersion=null,releaseInfo=null;
 import {monthNames,validMonth,minutes,localDate,parseMarks,calculate,automaticSyncDue} from './core.mjs?v=0.6.5';
 const $=id=>document.getElementById(id);let data=[],active='all',start=540,end=1080,rows=[],totals={},saturday={},holiday={},source='empty',loadedAt=null,bridge=false,busy=false,connected=false,requestNumber=0;const requests=new Map();
@@ -100,13 +100,19 @@ $('settings-open').addEventListener('click',()=>$('settings-dialog').showModal()
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));$('connect').addEventListener('click',()=>{$('settings-dialog').close();$('connection-dialog').showModal();callBridge('HELLO',{},2500).then(()=>{bridge=true;$('extension-state').textContent='Conector detectado en Chrome.'}).catch(()=>{$('extension-state').textContent='Instalá el conector en Chrome para conectar tu sesión.'})});
 $('clear-data').addEventListener('click',()=>{$('settings-dialog').close();data=[];corrections={};extraOverrides={};remotePortalMarks=[];manualRemoteDays.clear();remoteDays.clear();source='empty';connected=false;loadedAt=null;try{sessionStorage.removeItem(RESUME_KEY)}catch{}$('source-title').textContent='Tus marcaciones, tu cuenta.';status('Lectura vaciada. No se modificaron fichajes en Lenox.');currentMonth()});
 function callBridge(action,payload={},timeout=180000){const requestId=`${Date.now()}-${++requestNumber}`;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{requests.delete(requestId);reject(Error('No respondió el conector. Verificá que esté instalado en Chrome y que Lenox esté abierto.'))},timeout);requests.set(requestId,{resolve,reject,timer});window.postMessage({source:'demas-page',version:1,requestId,action,...payload},location.origin)})}
+let connectorReadQueue=Promise.resolve();
+function readThroughConnector(action,payload,timeout){
+ const read=connectorReadQueue.then(()=>callBridge(action,payload,timeout));
+ connectorReadQueue=read.catch(()=>{});
+ return read;
+}
 window.addEventListener('message',event=>{if(event.source!==window||event.origin!==location.origin||event.data?.source!=='demas-extension')return;const message=event.data,request=requests.get(message.requestId);if(!request)return;clearTimeout(request.timer);requests.delete(message.requestId);if(message.error)request.reject(Error(message.error));else request.resolve(message.result)});
 $('open-lenox').addEventListener('click',async()=>{try{await callBridge('OPEN',{},5000);bridge=true;$('extension-state').textContent='Lenox está abierto. Iniciá sesión allí y después pulsá Sincronizar.'}catch(e){$('extension-state').textContent=e.message}});
 $('sync-lenox').addEventListener('click',()=>sync(true,true));$('refresh').addEventListener('click',()=>sync(false,true));
 async function sync(fromDialog=false,full=false){
  if(busy)return;busy=true;$('refresh').disabled=true;status('Leyendo tu historial de Lenox…');if(fromDialog)$('extension-state').textContent='Leyendo tu historial…';
  try{const hello=await callBridge('HELLO',{},2500);connectorVersion=hello.version;updateConnectorNotice();if(compareVersions(connectorVersion,releaseInfo?.minimumConnectorVersion||MIN_CONNECTOR)<0)throw Error('Actualizá el conector desde Mi conexión para leer el historial completo.');
- const firstConnection=!connected&&source==='empty',history=full||!connected,current=localDate().slice(0,7);const result=await callBridge(history?'HISTORY':'SYNC',history?{}:{from:current,to:current});if(!Array.isArray(result.records))throw Error('El conector devolvió una respuesta inesperada.');
+ const firstConnection=!connected&&source==='empty',history=full||!connected,current=localDate().slice(0,7);const result=await readThroughConnector(history?'HISTORY':'SYNC',history?{}:{from:current,to:current});if(!Array.isArray(result.records))throw Error('El conector devolvió una respuesta inesperada.');
  const incoming=result.records.length?parseMarks(result.records.map(r=>r.date+';'+r.first+';'+(r.last||'')).join('\n')):[];data=history?incoming:[...data.filter(r=>r.date.slice(0,7)!==current),...incoming];
  if(typeof result.accountName==='string'&&result.accountName.trim()){const nextName=result.accountName.trim().slice(0,100);if(nextName!==accountName){const pending=!accountName?{corrections,extraOverrides,payments}:null;loadPersonal(nextName);if(pending){corrections={...corrections,...pending.corrections};extraOverrides={...extraOverrides,...pending.extraOverrides};payments={...payments,...pending.payments};savePersonal();try{sessionStorage.removeItem('demas-unidentified-personal')}catch{}}}}
  corrections={};extraOverrides={};
@@ -124,7 +130,6 @@ setupSalary();restoreSession();
 function renderTheme(){const dark=document.documentElement.dataset.theme==='dark',button=$('theme-toggle'),label=dark?'Cambiar a modo claro':'Cambiar a modo oscuro';button.setAttribute('aria-pressed',String(dark));button.setAttribute('aria-label',label);button.title=label;button.innerHTML=dark?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.4 14.3A8.5 8.5 0 0 1 9.7 3.6 8.5 8.5 0 1 0 20.4 14.3Z"/></svg>'}
 $('theme-toggle').addEventListener('click',()=>{const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=theme;try{localStorage.setItem('demas-theme',theme)}catch{}renderTheme()});renderTheme();
 $('details').querySelector('summary').addEventListener('click',()=>{if(!$('details').open)setFilter('all')});
-callBridge('HELLO',{},2500).then(hello=>{bridge=true;connectorVersion=hello.version;updateConnectorNotice();sync()}).catch(()=>{if(data.length)status('Lectura conservada. El conector no respondió; abrí Mi conexión para volver a sincronizar.')});
 
 function reviewMarkup(row){const reason=reviewReason(row);return reason?`<details class="review-detail"><summary>Revisá este día</summary><p>${reason}</p><p>Primer fichaje: ${row.first}<br>Último fichaje: ${row.last||'No disponible'}</p><p>El conector entrega el primer y último fichaje, no los registros intermedios. Este aviso no cambia el cálculo.</p></details>`:''}
 function setupSalary(){
@@ -305,19 +310,53 @@ $('remote-reset').addEventListener('click',()=>{
  showManualRemote();
  $('remote-status').textContent='Carga manual quitada.';
 });
-$('remote-import').addEventListener('click',async()=>{
+function remoteReadStatus(message){
+ $('remote-sync-status').textContent=message;
+ $('remote-status').textContent=message;
+}
+
+async function importRemote({automatic=false,version}={}){
  const button=$('remote-import');
+ if(button.disabled)return;
  button.disabled=true;
- $('remote-status').textContent='Leyendo fichajes remotos…';
+ remoteReadStatus('Leyendo fichajes remotos…');
  try{
-  const hello=await callBridge('HELLO',{},2500);
-  if(compareVersions(hello.version,'0.3.8')<0)throw Error('Actualizá el conector a la versión 0.3.8 desde Mi conexión e intentá de nuevo.');
-  const response=await callBridge('READ_REMOTE',{},70000);
+  version ??= (await callBridge('HELLO',{},2500)).version;
+  if(compareVersions(version,'0.3.8')<0)throw Error('Actualizá el conector desde Mi conexión para leer los fichajes remotos.');
+  const response=await readThroughConnector('READ_REMOTE',{},70000);
   const imported=portalRemoteMarks(response.items);
   remotePortalMarks=imported;
-  if(imported.length&&!imported.some(mark=>mark.date.startsWith($('from').value)))setMonth(registeredMonths(imported).at(-1));
+  if(!automatic&&imported.length&&!imported.some(mark=>mark.date.startsWith($('from').value)))setMonth(registeredMonths(imported).at(-1));
   updateRemoteCalendar();
-  $('remote-status').textContent=imported.length?`Marcaciones recientes importadas: ${imported.length}.`:'El portal no muestra fichajes remotos recientes.';
- }catch(error){$('remote-status').textContent=error.message}
+  remoteReadStatus(imported.length?`Marcaciones recientes importadas: ${imported.length}.`:'El portal no muestra fichajes remotos recientes.');
+ }catch(error){remoteReadStatus(error.message)}
  finally{button.disabled=false}
-});
+}
+
+$('remote-import').addEventListener('click',()=>importRemote());
+
+function startLenoxWhenVisible(){
+ if(document.hidden){
+  const onVisible=()=>{
+   if(document.hidden)return;
+   document.removeEventListener('visibilitychange',onVisible);
+   if(!connected)sync();
+  };
+  document.addEventListener('visibilitychange',onVisible);
+ }else if(!connected)sync();
+}
+
+async function loadAttendance(){
+ try{
+  const hello=await callBridge('HELLO',{},2500);
+  bridge=true;
+  connectorVersion=hello.version;
+  updateConnectorNotice();
+  await importRemote({automatic:true,version:hello.version});
+  startLenoxWhenVisible();
+ }catch{
+  remoteReadStatus('El conector no respondió. Revisá Mi conexión para cargar los fichajes remotos.');
+  if(data.length)status('Lectura conservada. El conector no respondió; abrí Mi conexión para volver a sincronizar.');
+ }
+}
+loadAttendance();
