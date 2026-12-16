@@ -1,6 +1,6 @@
 {
-  "checkedAt": "2026-10-03",
-  "imageHash": "ffd1b16d40e36d1b79fc39380687778a858807fcd3c7025a0c28172aa7505f72",
+  "checkedAt": "2026-12-16",
+  "imageHash": "87fa910fb153607ec9edfea75d2bb440dd2e4ba13f94128cb3c06ee32a5f6485",
   "scales": [
     {
       "month": "2026-07",
@@ -61,6 +61,66 @@
       "source": "https://fgb.org.ar/escala-julio-septiembre-2026/",
       "image": "https://fgb.org.ar/wp-content/uploads/2026/07/ESCALA-JULIO-SEPTIEMBRE-26.png",
       "method": "ocr-validated"
+    },
+    {
+      "month": "2026-10",
+      "hourly": [
+        null,
+        6529.46,
+        6699.85,
+        7023.07,
+        7491.23,
+        7939.15,
+        8517.66,
+        9222.21,
+        9929.98,
+        10747.48,
+        11694.23
+      ],
+      "seniority": 15167.07,
+      "source": "https://fgb.org.ar/escala-octubre-diciembre-2026/",
+      "image": "https://fgb.org.ar/wp-content/uploads/2026/10/escala-OCT-DIC-26.png",
+      "method": "verified"
+    },
+    {
+      "month": "2026-11",
+      "hourly": [
+        null,
+        6627.4,
+        6800.35,
+        7128.41,
+        7603.6,
+        8058.23,
+        8645.43,
+        9360.54,
+        10078.93,
+        10908.69,
+        11869.64
+      ],
+      "seniority": 15394.58,
+      "source": "https://fgb.org.ar/escala-octubre-diciembre-2026/",
+      "image": "https://fgb.org.ar/wp-content/uploads/2026/10/escala-OCT-DIC-26.png",
+      "method": "verified"
+    },
+    {
+      "month": "2026-12",
+      "hourly": [
+        null,
+        6726.81,
+        6902.35,
+        7235.34,
+        7717.66,
+        8179.11,
+        8775.11,
+        9500.95,
+        10230.12,
+        11072.32,
+        12047.69
+      ],
+      "seniority": 15625.5,
+      "source": "https://fgb.org.ar/escala-octubre-diciembre-2026/",
+      "image": "https://fgb.org.ar/wp-content/uploads/2026/10/escala-OCT-DIC-26.png",
+      "method": "verified"
     }
   ]
 }
