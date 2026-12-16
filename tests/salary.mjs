@@ -31,3 +31,24 @@ assert.equal(workedHoliday.extra,r.extra);
 assert.equal(salaryEstimate({...params,holidayMinutes:0}).total,r.total);
 assert.equal(salaryEstimate({...params,holidayMinutes:90,hasAttendance:false}).holidays,0);
 assert.throws(()=>salaryEstimate({...params,holidayMinutes:-1}));
+
+const {portalRemoteMarks,manualRemoteMarks,summarizeRemote}=await import('../docs/remote.mjs');
+const remoteEvents=portalRemoteMarks([
+ {date:'14/09/2026',time:'18:30',movement:'Salida'},
+ {date:'14/09/2026',time:'17:30',movement:'Regreso de pausa'},
+ {date:'14/09/2026',time:'17:00',movement:'Salida a almuerzo / pausa'},
+ {date:'14/09/2026',time:'16:00',movement:'Entrada'},
+ {date:'15/09/2026',time:'08:00',movement:'Entrada'},
+ {date:'16/09/2026',time:'18:00',movement:'Salida'}
+],params.today);
+const remoteDays=summarizeRemote([...remoteEvents,...remoteEvents]);
+assert.deepEqual(remoteDays.get('2026-09-14'),{date:'2026-09-14',minutes:120,pending:false});
+assert.equal(remoteDays.get('2026-09-15').minutes,0);
+assert.equal(remoteDays.get('2026-09-15').pending,true);
+assert.equal(remoteDays.get('2026-09-16').pending,true);
+assert.equal(summarizeRemote(manualRemoteMarks('2026-09-14','17:00','18:30',params.today)).get('2026-09-14').minutes,90);
+assert.throws(()=>manualRemoteMarks('2026-09-14','18:00','17:00',params.today));
+const onlyRemote=salaryEstimate({...params,remoteMinutes:120,hasAttendance:false});
+assert.equal(onlyRemote.remote,19223.13);
+assert.equal(onlyRemote.presentism,0);
+assert.equal(Math.round(onlyRemote.total*100)-Math.round(salaryEstimate({...params,hasAttendance:false}).total*100),1922313);

@@ -1,5 +1,5 @@
 {
-  "version": "0.6.2",
+  "version": "0.6.3",
   "minimumConnectorVersion": "0.3.6",
-  "message": "Las horas fichadas en feriados nacionales se pagan al doble y aparecen por separado en Sueldo."
+  "message": "Fichajes remotos en el calendario y extras a ×1,5 en Sueldo."
 }

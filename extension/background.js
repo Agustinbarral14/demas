@@ -6,8 +6,21 @@ async function linkedTab(sourceId,activate=false){const key=`lenox-${sourceId}`;
 }
 async function loaded(tabId){const deadline=Date.now()+25000;while(Date.now()<deadline){const tab=await chrome.tabs.get(tabId);if(tab.status==='complete')return tab;await new Promise(r=>setTimeout(r,250))}throw Error('Lenox tardó en abrir. Esperá a que cargue y volvé a sincronizar.')}
 async function reloadComplete(tabId){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{chrome.tabs.onUpdated.removeListener(listener);reject(Error('Lenox tardó en recargar. Volvé a sincronizar.'))},25000);const listener=(id,info)=>{if(id===tabId&&info.status==='complete'){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}};chrome.tabs.onUpdated.addListener(listener);chrome.tabs.reload(tabId).catch(e=>{clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);reject(e)})})}
+const REMOTE_PORTAL = 'https://gl-personal-produccion.graficalimite.workers.dev/mi/fichaje-remoto';
+async function readRemotePortal() {
+ const tabs=await chrome.tabs.query({url:REMOTE_PORTAL+'*'});
+ const tab=tabs.find(candidate=>{
+  const url=new URL(candidate.url);
+  return url.origin+url.pathname===REMOTE_PORTAL;
+ });
+ if (!tab) throw Error('Abrí el Portal de Personal e iniciá sesión antes de importar.');
+ const [injected]=await chrome.scripting.executeScript({target:{tabId:tab.id},files:['remote-reader.js']});
+ if (injected?.result?.error) throw Error(injected.result.error);
+ if (!Array.isArray(injected?.result?.items)) throw Error('No se pudo leer el historial remoto del portal.');
+ return injected.result;
+}
 chrome.runtime.onMessage.addListener((m,sender,reply)=>{if(!sender.tab||sender.frameId!==0||!sender.url||!allowedPage(sender.url)){reply({error:'Origen no autorizado.'});return false}
- (async()=>{const id=sender.tab.id;if(m.action==='HELLO')return{version:chrome.runtime.getManifest().version};if(m.action==='OPEN'){await linkedTab(id,true);return{opened:true}}if(!['SYNC','HISTORY'].includes(m.action))throw Error('Acción no permitida.');if(m.action==='HISTORY'){m.from='1970-01';const now=new Date();m.to=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')}if(!validMonth(m.from)||!validMonth(m.to)||m.from>m.to)throw Error('El rango de meses es inválido.');if(locks.has(id))throw Error('Ya hay una lectura en curso.');locks.add(id);try{
+ (async()=>{const id=sender.tab.id;if(m.action==='HELLO')return{version:chrome.runtime.getManifest().version};if(m.action==='READ_REMOTE')return readRemotePortal();if(m.action==='OPEN'){await linkedTab(id,true);return{opened:true}}if(!['SYNC','HISTORY'].includes(m.action))throw Error('Acción no permitida.');if(m.action==='HISTORY'){m.from='1970-01';const now=new Date();m.to=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')}if(!validMonth(m.from)||!validMonth(m.to)||m.from>m.to)throw Error('El rango de meses es inválido.');if(locks.has(id))throw Error('Ya hay una lectura en curso.');locks.add(id);try{
  const tab=await linkedTab(id,true);await loaded(tab.id);await reloadComplete(tab.id);const fresh=await chrome.tabs.get(tab.id);if(new URL(fresh.url).origin!==LENOX){await chrome.tabs.update(tab.id,{active:true});throw Error('Iniciá sesión directamente en Lenox y volvé a DeMás.');}
  const injected=await chrome.scripting.executeScript({target:{tabId:tab.id},files:['lenox-reader.js']});
  const result=injected?.[0]?.result;if(!result?.ready)throw Error('No se pudo preparar la lectura en Lenox.');
