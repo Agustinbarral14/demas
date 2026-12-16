@@ -1,5 +1,5 @@
 {
-  "version": "0.6.1",
+  "version": "0.6.2",
   "minimumConnectorVersion": "0.3.6",
-  "message": "Horas de feriado por separado, días no laborables sin descuentos y multiplicador de sábados configurable."
+  "message": "Las horas fichadas en feriados nacionales se pagan al doble y aparecen por separado en Sueldo."
 }
