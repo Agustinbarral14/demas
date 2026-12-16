@@ -1,4 +1,4 @@
-import {holidayType,NONWORKING_START,NONWORKING_END} from './holidays.mjs';
+import {holidayType,NONWORKING_START,NONWORKING_END} from './holidays.mjs?v=0.6.5';
 export const monthNames=['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 export function validMonth(s){return typeof s==='string'&&/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(s)}
 export function minutes(s){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(s))throw Error('Usá horarios entre 00:00 y 23:59.');const [h,m]=s.split(':').map(Number);return h*60+m}

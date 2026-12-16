@@ -1,13 +1,13 @@
 import {REMOTE_MULTIPLIER,portalRemoteMarks,manualRemoteMarks,summarizeRemote} from './remote.mjs';
-import {hasHolidayCalendar,holidayType} from './holidays.mjs';
-import {mergeCorrections,monthCalculation,paymentBalance} from './adjustments.mjs?v=0.6.1';
+import {hasHolidayCalendar,holidayType} from './holidays.mjs?v=0.6.5';
+import {mergeCorrections,monthCalculation,paymentBalance} from './adjustments.mjs?v=0.6.5';
 import {salaryEstimate,DEFAULT_SATURDAY_MULTIPLIER,NATIONAL_HOLIDAY_MULTIPLIER,validSaturdayMultiplier,WAGE_SOURCE,WAGE_IMAGE,SCALES} from './salary.mjs?v=0.6.4';
 import {readWagePhoto} from './wage-photo.mjs?v=0.6.0';
-import {registeredMonths,neighboringMonth,monthDays} from './calendar.mjs?v=0.6.1';
+import {registeredMonths,neighboringMonth,monthDays} from './calendar.mjs?v=0.6.5';
 import {makeXlsx} from './export.mjs?v=0.6.1';
-import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.4';
+import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.5';
 const RESUME_KEY='demas-update-resume';let connectorVersion=null,releaseInfo=null;
-import {monthNames,validMonth,minutes,localDate,parseMarks,calculate,automaticSyncDue} from './core.mjs?v=0.6.1';
+import {monthNames,validMonth,minutes,localDate,parseMarks,calculate,automaticSyncDue} from './core.mjs?v=0.6.5';
 const $=id=>document.getElementById(id);let data=[],active='all',start=540,end=1080,rows=[],totals={},saturday={},holiday={},source='empty',loadedAt=null,bridge=false,busy=false,connected=false,requestNumber=0;const requests=new Map();
 let accountName='',corrections={},extraOverrides={},payments={},editing=null;
 let remotePortalMarks=[], manualRemoteDays=new Map(), remoteDays=new Map(), remoteMinutes=0, remoteHolidayMinutes=0;

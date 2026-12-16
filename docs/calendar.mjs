@@ -1,4 +1,4 @@
-import {holidayType} from './holidays.mjs';
+import {holidayType} from './holidays.mjs?v=0.6.5';
 export function registeredMonths(records){return [...new Set(records.map(r=>r.date.slice(0,7)))].sort()}
 export function neighboringMonth(month,delta,records){const months=registeredMonths(records);return delta<0?months.filter(m=>m<month).at(-1)||null:months.find(m=>m>month)||null}
 export function monthDays(month,records){

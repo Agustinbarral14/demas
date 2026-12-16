@@ -9,12 +9,15 @@ const paidNonworkingDays = new Set([
  '2026-03-23', '2026-07-10', '2026-12-07',
 ]);
 
+// Jornadas de 09:00 a 13:00 que la empresa paga completas cada diciembre.
+const companyNonworkingDates = new Set(['12-24', '12-31']);
+
 export const NONWORKING_START = 9 * 60;
 export const NONWORKING_END = 13 * 60;
 
 export function holidayType(date) {
  if (holidays.has(date)) return 'holiday';
- if (paidNonworkingDays.has(date)) return 'nonworking';
+ if (paidNonworkingDays.has(date) || companyNonworkingDates.has(date.slice(5))) return 'nonworking';
  return null;
 }
 
