@@ -3,7 +3,7 @@
  const heading = 'Últimos fichajes desde el portal';
  while (Date.now()<deadline) {
   if ([...document.querySelectorAll('input[type="password"]')].some(el=>el.getClientRects().length)) {
-   return {error:'Iniciá sesión en el Portal de Personal, abrí Fichaje remoto y volvé a importar.'};
+   return {error:'Iniciá sesión en el Portal de Personal y volvé a pulsar Importar fichajes.'};
   }
   const section=[...document.querySelectorAll('section.clock-history')].find(el=>
    el.getClientRects().length && el.querySelector('h2')?.textContent.trim()===heading);

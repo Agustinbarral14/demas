@@ -52,3 +52,10 @@ const onlyRemote=salaryEstimate({...params,remoteMinutes:120,hasAttendance:false
 assert.equal(onlyRemote.remote,19223.13);
 assert.equal(onlyRemote.presentism,0);
 assert.equal(Math.round(onlyRemote.total*100)-Math.round(salaryEstimate({...params,hasAttendance:false}).total*100),1922313);
+
+const bothOnHoliday=salaryEstimate({...params,holidayMinutes:120,remoteHolidayMinutes:60,remoteMinutes:60});
+assert.equal(bothOnHoliday.holidays,25630.84);
+assert.equal(bothOnHoliday.remoteHolidays,12815.42);
+assert.equal(bothOnHoliday.remote,9611.57);
+assert.equal(bothOnHoliday.total,1756912.16);
+assert.equal(salaryEstimate({...params,hasAttendance:false,remoteHolidayMinutes:60}).remoteHolidays,12815.42);
