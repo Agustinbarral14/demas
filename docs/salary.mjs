@@ -45,6 +45,10 @@ export function salaryEstimate({month,category,hireDate,netMinutes=0,nonworkingM
  const remoteHolidays = money(remoteHolidayMinutes/60*rate*NATIONAL_HOLIDAY_MULTIPLIER);
  const ordinaryExtras = money((lenoxExtraMinutes+remoteMinutes)/60*rate*REMOTE_MULTIPLIER);
  const holidayPay = money((lenoxHolidayMinutes+remoteHolidayMinutes)/60*rate*NATIONAL_HOLIDAY_MULTIPLIER);
- const saturdays=hasAttendance?money(saturdayMinutes/60*rate*saturdayMultiplier):0,seniority=money(scale.seniority*years);
- return {month,scaleMonth:scale.month,source:scale.source||WAGE_SOURCE,image:scale.image||WAGE_IMAGE,method:scale.method||'verified',carried:scale.month!==month,rate,days,years,reference,base,eligible,presentism,extra,saturdays,holidays,remote,remoteHolidays,ordinaryExtras,holidayPay,lenoxExtraMinutes,lenoxHolidayMinutes,deductedMinutes,deduction,seniority,seniorityRate:scale.seniority,total:money(base+presentism+ordinaryExtras+deduction+saturdays+holidayPay+seniority),hasAttendance,provisional:month>=today.slice(0,7)};
+ const paidSaturdayMinutes=hasAttendance?saturdayMinutes:0;
+ const saturdays=money(paidSaturdayMinutes/60*rate*saturdayMultiplier);
+ const paidExtraMinutes=lenoxExtraMinutes+remoteMinutes+paidSaturdayMinutes;
+ const extraPay=money(ordinaryExtras+saturdays);
+ const seniority=money(scale.seniority*years);
+ return {month,scaleMonth:scale.month,source:scale.source||WAGE_SOURCE,image:scale.image||WAGE_IMAGE,method:scale.method||'verified',carried:scale.month!==month,rate,days,years,reference,base,eligible,presentism,extra,saturdays,holidays,remote,remoteHolidays,ordinaryExtras,holidayPay,extraPay,paidExtraMinutes,paidSaturdayMinutes,lenoxExtraMinutes,lenoxHolidayMinutes,deductedMinutes,deduction,seniority,seniorityRate:scale.seniority,total:money(base+presentism+extraPay+deduction+holidayPay+seniority),hasAttendance,provisional:month>=today.slice(0,7)};
 }
