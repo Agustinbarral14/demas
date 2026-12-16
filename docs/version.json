@@ -1,5 +1,5 @@
 {
-  "version": "0.6.8",
+  "version": "0.6.9",
   "minimumConnectorVersion": "0.3.6",
-  "message": "Los sábados se suman a Horas extra y el resumen de haberes se puede descargar en PDF."
+  "message": "Haberes muestra horas extra y de feriados redondeadas, con el tiempo real debajo de cada concepto."
 }
