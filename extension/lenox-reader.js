@@ -1,49 +1,154 @@
-(()=>{
- if(globalThis.__demasReader)return{ready:true};globalThis.__demasReader=true;
- const pause=ms=>new Promise(r=>setTimeout(r,ms));
- const months={enero:1,febrero:2,marzo:3,abril:4,mayo:5,junio:6,julio:7,agosto:8,septiembre:9,octubre:10,noviembre:11,diciembre:12};
- const visible=el=>!!el&&!!(el.offsetWidth||el.offsetHeight||el.getClientRects().length);
- async function waitFor(fn,ms=22000){const deadline=Date.now()+ms;while(Date.now()<deadline){const found=fn();if(found)return found;await pause(150)}throw Error('Lenox no terminó de cargar. Revisá la pestaña y volvé a sincronizar.');}
- function input(prefix){return [...document.querySelectorAll(`input[id^="${prefix}"]`)].find(visible)}
- function portalReady(){return input('fecha-desde')||document.getElementById('btnSideBarOptionmarcaciones')}
- function dmy(iso){return iso.split('-').reverse().join('-')}
- async function settle(){await waitFor(()=>!document.body.innerText.includes('Cargando marcaciones'),30000);await pause(500)}
- async function setDate(prefix,value){
-  const el=input(prefix);if(!el)throw Error('No se encontró el filtro de fechas de Lenox.');if(el.value===value)return;
-  const [day,month,year]=value.split('-').map(Number);el.focus();el.click();
-  const panel=await waitFor(()=>{const current=input(prefix);if(!current)return null;const p=document.getElementById(current.getAttribute('aria-controls'));return current.getAttribute('aria-expanded')==='true'&&p&&p.getAttribute('aria-hidden')!=='true'&&visible(p)&&p.querySelector('.el-date-picker__header-label')?p:null});
-  await pause(400);
-  for(let steps=0;steps<250;steps++){
-   const labels=[...panel.querySelectorAll('.el-date-picker__header-label')].map(e=>e.textContent.trim().toLowerCase());
-   const shownYear=Number(labels[0]),shownMonth=months[labels[1]];
-   if(!shownYear||!shownMonth)throw Error('No se pudo interpretar el calendario de Lenox.');
-   if(shownYear===year&&shownMonth===month){
-    const cell=[...panel.querySelectorAll('td.available')].find(e=>Number(e.textContent.trim())===day&&e.getAttribute('aria-disabled')!=='true');
-    if(!cell)throw Error('La fecha solicitada no está habilitada en Lenox.');cell.click();await pause(350);await settle();
-    if(input(prefix).value!==value)throw Error('Lenox no confirmó la fecha solicitada.');return;
-   }
-   const label=shownYear!==year?(shownYear>year?'Año Anterior':'Próximo Año'):(shownMonth>month?'Mes Anterior':'Próximo Mes');
-   const button=panel.querySelector(`button[aria-label="${label}"]`);if(!button)throw Error('No se encontró la navegación del calendario de Lenox.');button.click();await pause(30);
+(() => {
+ if (globalThis.__demasReader) return {ready:true};
+ globalThis.__demasReader = true;
+
+ const months = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+ const monthPattern = /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/;
+ const pad = value => String(value).padStart(2,'0');
+ const isoDate = value => value.getFullYear()+'-'+pad(value.getMonth()+1)+'-'+pad(value.getDate());
+ const visible = element => Boolean(element?.getClientRects().length);
+ const normalized = text => text.normalize('NFC').trim().replace(/\s+/g,' ');
+ const control = (root, name) => root.querySelector(`[data-qa="ui-fecha-${name}"]`);
+ const daySelector = '[data-qa="ui-fecha-dia"][data-fecha]';
+ const cardMenuSelector = 'button[aria-label="Opciones de marcación"]';
+
+ async function waitFor(check, error, timeout=22000) {
+  const deadline = Date.now()+timeout;
+  while (Date.now()<deadline) {
+   const result = check();
+   if (result) return result;
+   await new Promise(resolve=>setTimeout(resolve,100));
   }
-  throw Error('El período está demasiado alejado para consultar el calendario en una sola lectura.');
+  throw Error(error);
  }
- function accountName(){const text=document.body.innerText;const full=text.match(/(?:^|\n)\s*([\p{L}][\p{L} .’'-]{1,99}?)\s+Versi[oó]n\s+\d/iu);return full?full[1].trim():''}
- async function read(from,to){
-  if(!/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(from)||!/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(to)||from>to)throw Error('Período inválido.');
-  await waitFor(()=>{if([...document.querySelectorAll('input[type="password"]')].some(visible))throw Error('Iniciá sesión directamente en la pestaña de Lenox y volvé a sincronizar.');return portalReady()});if(!input('fecha-desde')){const button=document.getElementById('btnSideBarOptionmarcaciones');if(!button)throw Error('Iniciá sesión con tu cuenta de Lenox.');button.click();await waitFor(()=>input('fecha-desde'));await settle();}
-  await settle();
-  const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-  const [year,month]=to.split('-').map(Number);const date=new Date(0);date.setFullYear(year,month,0);const until=`${to}-${String(date.getDate()).padStart(2,'0')}`;const since=from+'-01',end=until>today?today:until;if(since>end)return{accountName:accountName(),records:[],markCount:0,from,to,readAt:new Date().toISOString()};
-  const oldFrom=input('fecha-desde').value.split('-').reverse().join('-');
-  if(end<oldFrom){await setDate('fecha-desde',dmy(since));await setDate('fecha-hasta',dmy(end))}else{await setDate('fecha-hasta',dmy(end));await setDate('fecha-desde',dmy(since))}await settle();
-  if(input('fecha-desde').value!==dmy(since)||input('fecha-hasta').value!==dmy(end))throw Error('El período visible de Lenox no coincide con el solicitado.');
-  const body=document.body.innerText;const expected=body.match(/\b(\d+)\s+registros?\b/i);const re=/(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s+(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\s+de\s+(\d{4})\s+(\d{2}:\d{2})\s*·\s*(?:entrada|salida)/gi;
-  const marks=[...body.matchAll(re)].map(m=>({date:`${m[3]}-${String(months[m[2].toLowerCase()]).padStart(2,'0')}-${m[1].padStart(2,'0')}`,time:m[4]}));
-  if(!expected){if(!marks.length&&/no (?:hay|se encontraron).*marcaciones|sin marcaciones/i.test(body))return{accountName:accountName(),records:[],markCount:0,from,to,readAt:new Date().toISOString()};throw Error('No se pudo verificar la cantidad de registros visibles.');}
-  if(marks.length!==Number(expected[1]))throw Error(`Lenox indica ${expected[1]} registros pero solo se pudieron leer ${marks.length}. No se importaron datos incompletos.`);
-  if(marks.some(m=>m.date<since||m.date>end))throw Error('El historial todavía muestra datos de otro período. Volvé a sincronizar.');
-  const grouped=new Map();for(const mark of marks){if(!grouped.has(mark.date))grouped.set(mark.date,[]);grouped.get(mark.date).push(mark.time)}const records=[...grouped].sort(([a],[b])=>a.localeCompare(b)).map(([date,times])=>{times.sort();return{date,first:times[0],last:times.length>1?times.at(-1):''}});
-  return{accountName:accountName(),records,markCount:marks.length,from,to,readAt:new Date().toISOString()};
+
+ function historyPanel() {
+  if (location.pathname.startsWith('/login') || [...document.querySelectorAll('input[type="password"]')].some(visible)) {
+   throw Error('Iniciá sesión directamente en Lenox y volvé a sincronizar.');
+  }
+  const heading = [...document.querySelectorAll('h2')].find(el=>visible(el)&&normalized(el.textContent)==='Historial');
+  for (let panel=heading?.parentElement; panel; panel=panel.parentElement) {
+   if (visible(control(panel,'desde')) && visible(control(panel,'hasta'))) return panel;
+  }
  }
- chrome.runtime.onMessage.addListener((m,sender,reply)=>{if(sender.id!==chrome.runtime.id||m.source!=='demas-background'||m.action!=='READ')return false;read(m.from,m.to).then(result=>reply({result})).catch(e=>reply({error:e.message}));return true});return{ready:true};
+
+ function calendarDays() {
+  return [...document.querySelectorAll(daySelector)].filter(visible);
+ }
+
+ async function selectDate(panel, name, date) {
+  const field = control(panel,name);
+  if (field.dataset.fecha===date) return;
+  field.click();
+  await waitFor(()=>calendarDays().length,'No se abrió el calendario de Lenox.');
+  for (let step=0; step<125; step++) {
+   const days = calendarDays();
+   const target = days.find(day=>day.dataset.fecha===date && !day.disabled && day.getAttribute('aria-disabled')!=='true');
+   if (target) {
+    target.click();
+    await waitFor(()=>!calendarDays().length && control(panel,name).dataset.fecha===date,'Lenox no confirmó la fecha solicitada.');
+    return;
+   }
+   if (!days.length) throw Error('Se cerró el calendario antes de elegir la fecha.');
+   const shown = days[Math.floor(days.length/2)].dataset.fecha;
+   const backwards = date<shown;
+   const unit = date.slice(0,4)===shown.slice(0,4) ? 'mes' : 'anio';
+   const move = [...document.querySelectorAll(`[data-qa="ui-fecha-${unit}-${backwards?'anterior':'siguiente'}"]`)].find(visible);
+   if (!move || move.disabled) throw Error('Lenox no permite seleccionar la fecha solicitada.');
+   const firstDay = days[0].dataset.fecha;
+   move.click();
+   await waitFor(()=>calendarDays()[0]?.dataset.fecha!==firstDay && calendarDays().length,'Lenox no avanzó al período solicitado.');
+  }
+  throw Error('No se pudo alcanzar el período solicitado en el calendario de Lenox.');
+ }
+
+ function markingDate(label) {
+  const text = normalized(label).toLowerCase();
+  let day, month, year;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const numeric = /(?:^|\s)(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/.exec(text);
+  const written = /(?:^|\s)(\d{1,2}) de ([a-z]+) de(?:l)? (\d{4})$/.exec(text);
+  if (iso) [,year,month,day]=iso;
+  else if (numeric) [,day,month,year]=numeric;
+  else if (written) {
+   [,day,month,year]=written;
+   month=months.indexOf(month)+1;
+  } else throw Error('No se pudo interpretar una fecha del historial de Lenox.');
+  const date = year+'-'+pad(month)+'-'+pad(day);
+  const parsed = new Date(date+'T12:00:00Z');
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10)!==date) {
+   throw Error('Lenox mostró una fecha inválida.');
+  }
+  return date;
+ }
+
+ function markingTime(label) {
+  const match = /^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?(?:\s*([ap])\.?\s*m\.?)?$/i.exec(normalized(label));
+  if (!match) throw Error('No se pudo interpretar un horario del historial de Lenox.');
+  const [,hours,minutes,,period]=match;
+  const hour=Number(hours);
+  if (hour>23 || (period&&(hour<1||hour>12))) throw Error('Lenox mostró un horario inválido.');
+  return pad(period ? hour%12+(period.toLowerCase()==='p'?12:0) : hour)+':'+minutes;
+ }
+
+ function readCard(menu) {
+  const fields = [...menu.parentElement.querySelectorAll('p')];
+  const time = fields[1]?.querySelector('span');
+  if (!fields[0] || !time) throw Error('Cambió el formato de una tarjeta de Marcaciones.');
+  return {date:markingDate(fields[0].textContent),time:markingTime(time.textContent)};
+ }
+
+ function readVisibleMarks(panel) {
+  const text = normalized(panel.innerText);
+  if (/Cargando marcaciones/i.test(text)) return null;
+  const count = text.match(/\b(\d+)\s+registros?\b/i);
+  const cards = [...panel.querySelectorAll(cardMenuSelector)].filter(visible);
+  if (!count && !cards.length && /No hay marcaciones en el periodo elegido|No hay marcaciones en el período elegido/i.test(text)) return [];
+  if (!count) return null;
+  if (Number(count[1])!==cards.length) throw Error('La cantidad de tarjetas de Lenox no coincide con el total del historial.');
+  return cards.map(readCard);
+ }
+
+ async function read(from,to) {
+  if (!monthPattern.test(from)||!monthPattern.test(to)||from>to) throw Error('Período inválido.');
+  const panel = await waitFor(historyPanel,'No se encontró el Historial de Marcaciones en Lenox.');
+  panel.querySelector('h2')?.scrollIntoView({block:'nearest'});
+  const [year,month]=to.split('-').map(Number);
+  const last=new Date(0);
+  last.setFullYear(year,month,0);
+  const today=isoDate(new Date()), since=from+'-01', end=[isoDate(last),today].sort()[0];
+  if (since>end) throw Error('La fecha solicitada está en el futuro.');
+
+  // Lenox ajusta el otro extremo si las fechas se cruzan. Elegimos primero el extremo exterior.
+  if (end<control(panel,'desde').dataset.fecha) {
+   await selectDate(panel,'desde',since);
+   await selectDate(panel,'hasta',end);
+  } else {
+   await selectDate(panel,'hasta',end);
+   await selectDate(panel,'desde',since);
+  }
+  const marks = await waitFor(()=>{
+   if (control(panel,'desde')?.dataset.fecha!==since || control(panel,'hasta')?.dataset.fecha!==end) return null;
+   return readVisibleMarks(panel);
+  },'Lenox no terminó de cargar el historial del período solicitado.',45000);
+  const grouped = new Map();
+  for (const {date,time} of marks) {
+   if (date<since || date>end) throw Error('Lenox todavía muestra marcaciones de otro período.');
+   if (!grouped.has(date)) grouped.set(date,[]);
+   grouped.get(date).push(time);
+  }
+  const records = [...grouped].sort(([a],[b])=>a.localeCompare(b)).map(([date,times])=>{
+   times.sort();
+   return {date,first:times[0],last:times.length>1?times.at(-1):''};
+  });
+  const account = document.body.innerText.match(/(?:^|\n)\s*([\p{L}][\p{L} .’'-]{1,99}?)\s+Versi[oó]n\s+\d/iu);
+  return {accountName:account?.[1]?.trim()||'',records,markCount:marks.length,from,to,readAt:new Date().toISOString()};
+ }
+
+ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
+  if (sender.id!==chrome.runtime.id || message.source!=='demas-background' || message.action!=='READ') return false;
+  read(message.from,message.to).then(result=>reply({result})).catch(error=>reply({error:error.message}));
+  return true;
+ });
+ return {ready:true};
 })();

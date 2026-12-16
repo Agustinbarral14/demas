@@ -1,5 +1,5 @@
 {
   "version": "0.6.1",
-  "minimumConnectorVersion": "0.3.2",
+  "minimumConnectorVersion": "0.3.6",
   "message": "Horas de feriado por separado, días no laborables sin descuentos y multiplicador de sábados configurable."
 }
