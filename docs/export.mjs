@@ -1,6 +1,6 @@
 // Exportación local: no usa servicios externos ni transmite los fichajes.
-export const exportHeaders=['Fecha','Primer fichaje','Último fichaje','Extras (min)','Tardanza (min)','Salida anticipada (min)','Saldo (min)','Sábado (min)','Estado'];
-export function exportRows(rows){return rows.map(r=>[r.date,r.first||'',r.last||'',r.before+r.after,r.late,r.early,r.before+r.after-r.late-r.early,r.saturday?r.saturdayMinutes:0,r.hasMarks===false?'Sin fichajes':r.manual?'Corregido manualmente':r.incomplete?'Sin salida':r.pending?'Provisional':'Registrado'])}
+export const exportHeaders=['Fecha','Primer fichaje','Último fichaje','Extras (min)','Tardanza (min)','Salida anticipada (min)','Saldo (min)','Sábado (min)','Estado','Feriado (min)'];
+export function exportRows(rows){return rows.map(r=>[r.date,r.first||'',r.last||'',r.before+r.after,r.late,r.early,r.before+r.after-r.late-r.early,r.saturday?r.saturdayMinutes:0,r.hasMarks===false?'Sin fichajes':r.manual?'Corregido manualmente':r.incomplete?'Sin salida':r.pending?'Provisional':'Registrado',r.holidayMinutes||0])}
 const displayDate=s=>s.split('-').reverse().join('/');
 export function makeCsv(rows){
  const quote=v=>'"'+String(v).replaceAll('"','""')+'"';
@@ -24,7 +24,7 @@ function zip(files){
 }
 export function makeXlsx(rows,summary=null,accountName=''){
  const headers=['Nombre',...exportHeaders],name=typeof accountName==='string'?accountName.trim():'';
- const records=exportRows(rows).map(row=>[name,...row]),last=records.length+1,ref=`A1:J${last}`;
+ const records=exportRows(rows).map(row=>[name,...row]),last=records.length+1,ref=`A1:K${last}`;
  const stringCell=(col,row,value,style)=>`<c r="${col}${row}" s="${style}" t="inlineStr"><is><t>${xml(value)}</t></is></c>`;
  const body=records.map((record,index)=>{const row=index+2;return `<row r="${row}" ht="24" customHeight="1">`+record.map((value,col)=>{
   const letter=String.fromCharCode(65+col);
@@ -41,12 +41,12 @@ export function makeXlsx(rows,summary=null,accountName=''){
   'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Fichajes" sheetId="1" r:id="rId1"/></sheets></workbook>',
   'xl/_rels/workbook.xml.rels':relationships(relation('worksheets/sheet1.xml','worksheet')+relation('styles.xml','styles','rId2')),
   'xl/styles.xml':styles,
-  'xl/worksheets/sheet1.xml':`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dimension ref="${ref}"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="2" width="15" customWidth="1"/><col min="3" max="6" width="19" customWidth="1"/><col min="7" max="7" width="27" customWidth="1"/><col min="8" max="10" width="19" customWidth="1"/></cols><sheetData><row r="1" ht="36" customHeight="1">${headers.map((h,i)=>stringCell(String.fromCharCode(65+i),1,h,1)).join('')}</row>${body}</sheetData><tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>`,
+  'xl/worksheets/sheet1.xml':`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dimension ref="${ref}"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="2" width="15" customWidth="1"/><col min="3" max="6" width="19" customWidth="1"/><col min="7" max="7" width="27" customWidth="1"/><col min="8" max="11" width="19" customWidth="1"/></cols><sheetData><row r="1" ht="36" customHeight="1">${headers.map((h,i)=>stringCell(String.fromCharCode(65+i),1,h,1)).join('')}</row>${body}</sheetData><tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>`,
   'xl/worksheets/_rels/sheet1.xml.rels':relationships(relation('../tables/table1.xml','table')),
-  'xl/tables/table1.xml':`<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="Fichajes" displayName="Fichajes" ref="${ref}" totalsRowShown="0"><autoFilter ref="${ref}"/><tableColumns count="10">${headers.map((h,i)=>`<tableColumn id="${i+1}" name="${xml(h)}"/>`).join('')}</tableColumns><tableStyleInfo name="TableStyleMedium4" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/></table>`
+  'xl/tables/table1.xml':`<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="Fichajes" displayName="Fichajes" ref="${ref}" totalsRowShown="0"><autoFilter ref="${ref}"/><tableColumns count="${headers.length}">${headers.map((h,i)=>`<tableColumn id="${i+1}" name="${xml(h)}"/>`).join('')}</tableColumns><tableStyleInfo name="TableStyleMedium4" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/></table>`
  };
  if(summary){
-  const entries=[['Extras según fichajes (min)',summary.calculatedExtra],['Ajuste manual del mes (min)',summary.adjustment],['Horas extras sin descuentos (min)',summary.extra],['Tardanzas (min)',summary.late],['Salidas anticipadas (min)',summary.early],['Saldo de horas (min)',summary.net],['Horas de sábados por separado (min)',summary.saturday]];
+  const entries=[['Extras según fichajes (min)',summary.calculatedExtra],['Ajuste manual del mes (min)',summary.adjustment],['Horas extras sin descuentos (min)',summary.extra],['Tardanzas (min)',summary.late],['Salidas anticipadas (min)',summary.early],['Saldo de horas (min)',summary.net],['Horas de sábados por separado (min)',summary.saturday],['Horas de feriado por separado (min)',summary.holiday]];
   files['[Content_Types].xml']=files['[Content_Types].xml'].replace('</Types>','<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
   files['xl/workbook.xml']=files['xl/workbook.xml'].replace('</sheets>','<sheet name="Resumen" sheetId="2" r:id="rId3"/></sheets>');
   files['xl/_rels/workbook.xml.rels']=relationships(relation('worksheets/sheet1.xml','worksheet')+relation('styles.xml','styles','rId2')+relation('worksheets/sheet2.xml','worksheet','rId3'));

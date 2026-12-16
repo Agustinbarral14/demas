@@ -17,8 +17,13 @@ export function serviceYears(hireDate,reference){
  const start=normalizeDate(hireDate),end=normalizeDate(reference);if(start>end)throw Error('La fecha de ingreso es posterior al período calculado.');
  return Number(end.slice(0,4))-Number(start.slice(0,4))-(end.slice(5)<start.slice(5)?1:0);
 }
-export function salaryEstimate({month,category,hireDate,netMinutes=0,saturdayMinutes=0,lateCount=0,earlyCount=0,hasAttendance=false,today=localDate(),scales=SCALES}){
+export const DEFAULT_SATURDAY_MULTIPLIER = 1.5;
+export function validSaturdayMultiplier(value) {
+ return Number.isFinite(value) && value > 0;
+}
+export function salaryEstimate({month,category,hireDate,netMinutes=0,saturdayMinutes=0,saturdayMultiplier=DEFAULT_SATURDAY_MULTIPLIER,lateCount=0,earlyCount=0,hasAttendance=false,today=localDate(),scales=SCALES}){
  if(!validMonth(month)||!Number.isInteger(category)||category<1||category>10)throw Error('Elegí una categoría del 1 al 10.');
+ if(!validSaturdayMultiplier(saturdayMultiplier))throw Error('Ingresá un multiplicador de sábado mayor que cero.');
  const scale=scales.filter(s=>s.month<=month).sort((a,b)=>a.month.localeCompare(b.month)).at(-1);
  if(!scale)throw Error('Todavía no hay una escala verificada para este mes.');
  for(const n of [netMinutes,saturdayMinutes,lateCount,earlyCount])if(!Number.isFinite(n))throw Error('Los datos de asistencia no son válidos.');
@@ -28,6 +33,6 @@ export function salaryEstimate({month,category,hireDate,netMinutes=0,saturdayMin
  const money=n=>Math.round((n+Number.EPSILON)*100)/100;
  const base=money(rate*9*days),eligible=hasAttendance&&lateCount<=4&&earlyCount<=3,presentism=eligible?money(base*.25):0;
  const extra=hasAttendance?money(netMinutes/60*rate*(netMinutes>0?1.5:1)):0;
- const saturdays=hasAttendance?money(saturdayMinutes/60*rate*2):0,seniority=money(scale.seniority*years);
+ const saturdays=hasAttendance?money(saturdayMinutes/60*rate*saturdayMultiplier):0,seniority=money(scale.seniority*years);
  return {month,scaleMonth:scale.month,source:scale.source||WAGE_SOURCE,image:scale.image||WAGE_IMAGE,method:scale.method||'verified',carried:scale.month!==month,rate,days,years,reference,base,eligible,presentism,extra,saturdays,seniority,seniorityRate:scale.seniority,total:money(base+presentism+extra+saturdays+seniority),hasAttendance,provisional:month>=today.slice(0,7)};
 }
