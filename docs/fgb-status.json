@@ -1,9 +1,10 @@
 {
-  "checkedAt": "2026-12-16",
+  "checkedAt": "2026-12-17",
   "latest": {
     "url": "https://fgb.org.ar/escala-octubre-diciembre-2026/",
     "title": "Escala Octubre – Diciembre 2026"
   },
-  "needsVerification": false,
-  "verifiedScale": "https://fgb.org.ar/escala-octubre-diciembre-2026/"
+  "needsVerification": true,
+  "verifiedScale": "https://fgb.org.ar/escala-octubre-diciembre-2026/",
+  "message": "Falló la lectura de FGB. Adjuntá o pegá una foto del cuadro salarial."
 }
