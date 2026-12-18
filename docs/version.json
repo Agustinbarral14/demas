@@ -1,5 +1,5 @@
 {
-  "version": "0.6.12",
+  "version": "0.6.13",
   "minimumConnectorVersion": "0.3.6",
-  "message": "Saldo de horas muestra juntos los dos totales. Los sábados agrupan Lenox y remoto."
+  "message": "Saldo de horas más visible y extras de feriados en violeta."
 }

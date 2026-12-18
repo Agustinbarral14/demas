@@ -132,12 +132,26 @@ dialog::backdrop { background: #0925308c; backdrop-filter: blur(5px); }
 .salary-adjustment-list li strong{white-space:nowrap}
 .salary-adjustments .note:empty{display:none}
 
-.balance-hero .card-head{margin:0 0 1.1rem}
-.balance-hours{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
-.balance-hour{min-width:0;padding:0 .55rem}
-.balance-hour h3{margin:0;font-size:clamp(.8rem,1.35vw,1rem);font-weight:650}
-.balance-hero .amount{margin:.65rem 0 .75rem;font-size:clamp(1.7rem,3.3vw,3.4rem);letter-spacing:-.055em;color:var(--balance-positive)}
+.balance-hero .card-head{margin:0 0 1rem;padding-inline:.55rem;text-align:left;font-size:clamp(1.25rem,2.1vw,1.75rem);font-weight:700;color:var(--balance-positive)}
+.balance-hours{display:grid;grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);gap:clamp(.4rem,1.4vw,1.25rem);align-items:start;text-align:left}
+.balance-hour{min-width:0;padding:.7rem .55rem}
+.balance-hour h3{margin:0;font-size:clamp(.88rem,1.45vw,1.1rem);font-weight:650}
+.balance-hero .amount{margin:.5rem 0 .75rem;font-size:clamp(2rem,4.65vw,4.5rem);letter-spacing:-.055em;color:var(--balance-positive)}
 .balance-hero .amount .unit{font-size:.43em;letter-spacing:0}
 .balance-hour .hours-origin{color:var(--balance-muted);line-height:1.45}
-.holiday-balance{border-left:1px solid color-mix(in srgb,var(--balance-muted),transparent 68%)}
-@media(max-width:760px){.balance-hero .amount{font-size:clamp(1.75rem,6.5vw,3rem)}}
+.holiday-balance{
+ --holiday-ink:#62418d;
+ background:#f3edf9;
+ border:1px solid #e3d5f0;
+ border-radius:14px;
+ padding:.7rem clamp(.45rem,1.45vw,1rem);
+}
+html[data-theme=dark] .holiday-balance{--holiday-ink:#ddcbfa;background:#392e4d;border-color:#594871}
+.holiday-balance h3{font-size:clamp(.76rem,1.15vw,.95rem);color:var(--holiday-ink)}
+.balance-hero .holiday-balance .amount{font-size:clamp(1.35rem,3.1vw,2.7rem);color:var(--holiday-ink)}
+.holiday-balance .hours-origin{color:var(--holiday-ink)}
+
+@media(max-width:760px){
+ .balance-hero .amount{font-size:clamp(1.85rem,9vw,3.7rem)}
+ .balance-hero .holiday-balance .amount{font-size:clamp(1.35rem,5.5vw,2.35rem)}
+}
