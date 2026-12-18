@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mergeCorrections,monthCalculation,paymentBalance} from '../docs/adjustments.mjs';
+import {mergeCorrections,monthCalculation,paymentBalance,applyPayAdjustments} from '../docs/adjustments.mjs';
 import {monthDays} from '../docs/calendar.mjs';
 import {exportRows,makeXlsx} from '../docs/export.mjs';
 import {salaryEstimate} from '../docs/salary.mjs';
@@ -61,3 +61,9 @@ assert.equal(yearEnd.totals.early,0);
 assert.equal(yearEnd.holiday.minutes,240);
 assert.equal(monthDays('2027-12',[])[23].dayType,'nonworking');
 assert.equal(monthDays('2027-12',[])[30].dayType,'nonworking');
+
+const additional={id:'a',kind:'additional',label:'Bono',cents:205025};
+const installment={id:'b',kind:'installment',label:'Cuota 1',cents:100010};
+assert.deepEqual(applyPayAdjustments(200000.05,[additional,installment]),
+ {additions:2050.25,installments:1000.10,total:201050.20});
+assert.throws(()=>applyPayAdjustments(100,[{...installment,cents:-1}]));

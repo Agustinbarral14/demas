@@ -1,5 +1,5 @@
 {
-  "version": "0.6.10",
+  "version": "0.6.11",
   "minimumConnectorVersion": "0.3.6",
-  "message": "Los importes de extras y feriados se calculan con las horas redondeadas de Haberes."
+  "message": "Extras normales, sábados y feriados más claros. Sueldo permite sumar adicionales y descontar cuotas."
 }
