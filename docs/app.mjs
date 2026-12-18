@@ -6,7 +6,7 @@ import {salaryEstimate,DEFAULT_SATURDAY_MULTIPLIER,NATIONAL_HOLIDAY_MULTIPLIER,v
 import {readWagePhoto} from './wage-photo.mjs?v=0.6.0';
 import {registeredMonths,neighboringMonth,monthDays} from './calendar.mjs?v=0.6.5';
 import {makeXlsx} from './export.mjs?v=0.6.12';
-import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.12';
+import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.13';
 let salaryPdfReport=null;
 const RESUME_KEY='demas-update-resume';let connectorVersion=null,releaseInfo=null;
 import {monthNames,validMonth,minutes,localDate,parseMarks,calculate,automaticSyncDue} from './core.mjs?v=0.6.5';
@@ -73,6 +73,7 @@ function compute(){if(!validMonth($('from').value)||!validMonth($('to').value))r
 function nonworkingExtras(){
  return rows.reduce((minutes,row)=>minutes+(row.dayType==='nonworking'?row.before+row.after:0),0);
 }
+const balanceTime=minutes=>minutes%60?plain(minutes):minutes/60+' h';
 const netHours=()=>totals.net+saturday.minutes+remoteSaturdayMinutes+remoteMinutes;
 const hourSources=(lenox,remote)=>`Presenciales ${plain(lenox)} · Remoto ${plain(remote)}`;
 function render(){const from=$('from').value,to=$('to').value,has=rows.length>0||extraOverrides[from]!==undefined||[...remoteDays.keys()].some(date=>date.startsWith(from)),lateN=rows.filter(r=>r.late>0).length,earlyN=rows.filter(r=>r.early>0).length;
@@ -85,16 +86,18 @@ function render(){const from=$('from').value,to=$('to').value,has=rows.length>0|
  const holidayDays=monthDays(from,rows).filter(row=>row.dayType==='holiday'&&(row.hasMarks||remoteDays.has(row.date)));
  $('holiday-card').hidden=!holidayDays.length;
  $('holiday-value').innerHTML=has?duration(holiday.minutes+remoteHolidayMinutes):'—';
- $('holiday-count').textContent=holiday.minutes||remoteHolidayMinutes?hourSources(holiday.minutes,remoteHolidayMinutes):'';
+ $('holiday-presential').textContent=holiday.minutes||remoteHolidayMinutes?'Presenciales '+balanceTime(holiday.minutes):'';
+ $('holiday-remote').hidden=!remoteHolidayMinutes;
+ $('holiday-remote').textContent=remoteHolidayMinutes?'Remoto '+balanceTime(remoteHolidayMinutes):'';
  $('holiday-rows').innerHTML=holidayDays.map(row=>{
   const local=row.holidayMinutes||0,remote=remoteDays.get(row.date);
   const pending=row.pending||remote?.pending;
   return `<tr><td>${dateLabel(row.date)}</td><td>${row.first||'—'}</td><td>${row.last||(row.hasMarks?'Pendiente':'—')}</td><td>${plain(local+(remote?.minutes||0))}${pending?' · Provisional':''}<small class="hours-origin">${hourSources(local,remote?.minutes||0)}</small></td></tr>`;
  }).join('');
- $('extra-presential').textContent=has?'Presenciales '+plain(totals.extra):'';
+ $('extra-presential').textContent=has?'Presenciales '+balanceTime(totals.extra):'';
  $('extra-remote').hidden=!remoteMinutes;
- $('extra-remote').textContent=remoteMinutes?'Remoto '+plain(remoteMinutes):'';
- $('extra-saturday').textContent=has?'Sábados '+plain(saturday.minutes+remoteSaturdayMinutes):'';
+ $('extra-remote').textContent=remoteMinutes?'Remoto '+balanceTime(remoteMinutes):'';
+ $('extra-saturday').textContent=has?'Sábados '+balanceTime(saturday.minutes+remoteSaturdayMinutes):'';
  const discounts=totals.late+totals.early;
  $('extra-discounts').hidden=!discounts;
  $('extra-discounts').textContent=discounts?'Descuentos −'+plain(discounts):'';
