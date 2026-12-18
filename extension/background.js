@@ -1,8 +1,48 @@
-const SITES=new Set(['http://127.0.0.1:43128',"https://agustinbarral14.github.io"]),LENOX='https://empleados.lenoxhr.com',MARCACIONES=LENOX+'/marcaciones';const locks=new Set();
+const SITES=new Set(['http://127.0.0.1:43128',"https://agustinbarral14.github.io"]),LENOX='https://empleados.lenoxhr.com',LENOX_HOME=LENOX+'/panel';const locks=new Set();
 function allowedPage(url){try{const u=new URL(url);return SITES.has(u.origin)&&(u.origin==='http://127.0.0.1:43128'||u.pathname.startsWith('/demas/'))}catch{return false}}
 const validMonth=s=>typeof s==='string'&&/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(s);
-async function linkedTab(sourceId,activate=false){const key=`lenox-${sourceId}`;const entry=(await chrome.storage.session.get(key))[key];let tab;if(entry){try{tab=await chrome.tabs.get(entry);if(new URL(tab.url).origin+new URL(tab.url).pathname!==MARCACIONES)tab=null}catch{}}
- if(!tab){tab=await chrome.tabs.create({url:MARCACIONES,active:activate});await chrome.storage.session.set({[key]:tab.id})}else if(activate)await chrome.tabs.update(tab.id,{active:true});return tab;
+function lenoxPath(address,path){
+ if(!address)return false;
+ const url=new URL(address);
+ return url.origin===LENOX&&url.pathname.replace(/\/$/,'')===path;
+}
+async function linkedTab(sourceTab){
+ const key=`lenox-${sourceTab.id}`;
+ const id=(await chrome.storage.session.get(key))[key];
+ let tab;
+ if(id){
+  try{
+   const saved=await chrome.tabs.get(id);
+   if(saved.windowId===sourceTab.windowId&&saved.url&&new URL(saved.url).origin===LENOX)tab=saved;
+  }catch{}
+ }
+ if(tab){
+  const changes=lenoxPath(tab.url,'/panel')?{active:true}:{active:true,url:LENOX_HOME};
+  return chrome.tabs.update(tab.id,changes);
+ }
+ tab=await chrome.tabs.create({windowId:sourceTab.windowId,url:LENOX_HOME,active:true});
+ await chrome.storage.session.set({[key]:tab.id});
+ return tab;
+}
+async function openMarcaciones(tabId){
+ const home=await loaded(tabId);
+ if(!home.url||new URL(home.url).origin!==LENOX)throw Error('Iniciá sesión en Lenox y volvé a pulsar Leer fichajes.');
+ let menu;
+ try{
+  [menu]=await chrome.scripting.executeScript({target:{tabId},files:['lenox-menu.js']});
+ }catch(error){
+  // La navegación puede terminar el documento justo después de pulsar el enlace.
+  const tab=await chrome.tabs.get(tabId);
+  if(!lenoxPath(tab.pendingUrl||tab.url,'/marcaciones'))throw error;
+ }
+ if(menu?.result?.error)throw Error(menu.result.error);
+ const deadline=Date.now()+18000;
+ while(Date.now()<deadline){
+  const tab=await chrome.tabs.get(tabId);
+  if(!tab.pendingUrl&&tab.status==='complete'&&lenoxPath(tab.url,'/marcaciones'))return;
+  await new Promise(resolve=>setTimeout(resolve,150));
+ }
+ throw Error('Lenox mostró Marcaciones en el menú, pero no abrió esa pantalla.');
 }
 async function loaded(tabId,site='Lenox'){const deadline=Date.now()+25000;while(Date.now()<deadline){const tab=await chrome.tabs.get(tabId);if(tab.status==='complete'&&!tab.pendingUrl)return tab;await new Promise(r=>setTimeout(r,250))}throw Error(site+' tardó en abrir. Esperá a que cargue y volvé a sincronizar.')}
 async function reloadComplete(tabId,site='Lenox'){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{chrome.tabs.onUpdated.removeListener(listener);reject(Error(site+' tardó en recargar. Volvé a sincronizar.'))},25000);const listener=(id,info)=>{if(id===tabId&&info.status==='complete'){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}};chrome.tabs.onUpdated.addListener(listener);chrome.tabs.reload(tabId).catch(e=>{clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);reject(e)})})}
@@ -43,8 +83,9 @@ async function readRemotePortal(sourceTab) {
  }
 }
 chrome.runtime.onMessage.addListener((m,sender,reply)=>{if(!sender.tab||sender.frameId!==0||!sender.url||!allowedPage(sender.url)){reply({error:'Origen no autorizado.'});return false}
- (async()=>{const id=sender.tab.id;if(m.action==='HELLO')return{version:chrome.runtime.getManifest().version};if(m.action==='READ_REMOTE')return readRemotePortal(sender.tab);if(m.action==='OPEN'){await linkedTab(id,true);return{opened:true}}if(!['SYNC','HISTORY'].includes(m.action))throw Error('Acción no permitida.');if(m.action==='HISTORY'){m.from='1970-01';const now=new Date();m.to=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')}if(!validMonth(m.from)||!validMonth(m.to)||m.from>m.to)throw Error('El rango de meses es inválido.');if(locks.has(id))throw Error('Ya hay una lectura en curso.');locks.add(id);try{
- const tab=await linkedTab(id,true);await loaded(tab.id);await reloadComplete(tab.id);const fresh=await chrome.tabs.get(tab.id);if(new URL(fresh.url).origin!==LENOX){await chrome.tabs.update(tab.id,{active:true});throw Error('Iniciá sesión directamente en Lenox y volvé a DeMás.');}
+ (async()=>{const id=sender.tab.id;if(m.action==='HELLO')return{version:chrome.runtime.getManifest().version};if(m.action==='READ_REMOTE')return readRemotePortal(sender.tab);if(m.action==='OPEN'){await linkedTab(sender.tab);return{opened:true}}if(!['SYNC','HISTORY'].includes(m.action))throw Error('Acción no permitida.');if(m.action==='HISTORY'){m.from='2025-01';const now=new Date();m.to=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')}if(!validMonth(m.from)||!validMonth(m.to)||m.from>m.to)throw Error('El rango de meses es inválido.');if(locks.has(id))throw Error('Ya hay una lectura en curso.');locks.add(id);try{
+ const tab=await linkedTab(sender.tab);
+ await openMarcaciones(tab.id);
  const injected=await chrome.scripting.executeScript({target:{tabId:tab.id},files:['lenox-reader.js']});
  const result=injected?.[0]?.result;if(!result?.ready)throw Error('No se pudo preparar la lectura en Lenox.');
  const output=await chrome.tabs.sendMessage(tab.id,{source:'demas-background',action:'READ',from:m.from,to:m.to});if(output.error)throw Error(output.error);
