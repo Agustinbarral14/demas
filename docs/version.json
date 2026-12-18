@@ -1,5 +1,5 @@
 {
-  "version": "0.6.11",
+  "version": "0.6.12",
   "minimumConnectorVersion": "0.3.6",
-  "message": "Extras más claras, ajustes de sueldo y lectura de Lenox desde el menú de Marcaciones."
+  "message": "Saldo de horas muestra juntos los dos totales. Los sábados agrupan Lenox y remoto."
 }

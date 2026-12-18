@@ -122,11 +122,6 @@ dialog::backdrop { background: #0925308c; backdrop-filter: blur(5px); }
 
 .salary-pdf{margin-top:.8rem}
 
-.extra-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
-.extra-total{min-width:0;padding:.6rem;border:1px solid var(--line);border-radius:10px}
-.extra-total h3{font-size:.76rem;line-height:1.2;margin:0 0 .35rem}
-.extra-total strong{display:block;font-size:1.12rem;line-height:1.2;font-variant-numeric:tabular-nums;margin-bottom:.35rem}
-.extra-total .unit,.extra-total .hours-origin{font-size:.7rem}
 .extra-panel #holiday-card{padding:.5rem .65rem}
 .salary-adjustments{margin:1rem 0;border:1px solid var(--line);border-radius:12px;padding:.7rem}
 .salary-adjustments form{margin-top:.65rem}
@@ -136,3 +131,13 @@ dialog::backdrop { background: #0925308c; backdrop-filter: blur(5px); }
 .salary-adjustment-list li span:first-child{flex:1;min-width:0}
 .salary-adjustment-list li strong{white-space:nowrap}
 .salary-adjustments .note:empty{display:none}
+
+.balance-hero .card-head{margin:0 0 1.1rem}
+.balance-hours{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+.balance-hour{min-width:0;padding:0 .55rem}
+.balance-hour h3{margin:0;font-size:clamp(.8rem,1.35vw,1rem);font-weight:650}
+.balance-hero .amount{margin:.65rem 0 .75rem;font-size:clamp(1.7rem,3.3vw,3.4rem);letter-spacing:-.055em;color:var(--balance-positive)}
+.balance-hero .amount .unit{font-size:.43em;letter-spacing:0}
+.balance-hour .hours-origin{color:var(--balance-muted);line-height:1.45}
+.holiday-balance{border-left:1px solid color-mix(in srgb,var(--balance-muted),transparent 68%)}
+@media(max-width:760px){.balance-hero .amount{font-size:clamp(1.75rem,6.5vw,3rem)}}
