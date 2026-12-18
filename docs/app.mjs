@@ -74,7 +74,7 @@ function nonworkingExtras(){
  return rows.reduce((minutes,row)=>minutes+(row.dayType==='nonworking'?row.before+row.after:0),0);
 }
 const netHours=()=>totals.net+saturday.minutes+remoteSaturdayMinutes+remoteMinutes;
-const hourSources=(lenox,remote)=>`Lenox ${plain(lenox)} · Remoto ${plain(remote)}`;
+const hourSources=(lenox,remote)=>`Presenciales ${plain(lenox)} · Remoto ${plain(remote)}`;
 function render(){const from=$('from').value,to=$('to').value,has=rows.length>0||extraOverrides[from]!==undefined||[...remoteDays.keys()].some(date=>date.startsWith(from)),lateN=rows.filter(r=>r.late>0).length,earlyN=rows.filter(r=>r.early>0).length;
  const remoteMonth=[...remoteDays.values()].filter(day=>day.date.startsWith(from));
  const remoteByGroup={ordinary:0,saturday:0,holiday:0};
@@ -289,7 +289,7 @@ function renderSalary(){
   ['Antigüedad',money(r.seniorityRate)+' por año',decimal(r.years)+' años',r.seniority],
   ['Presentismo','25% · '+lateCount+' llegadas tarde · '+earlyCount+' salidas anticipadas',r.hasAttendance?(r.eligible?'1':'0'):'—',r.presentism],
  ];
- if(r.deductedMinutes)entries.push(['Descuento de saldo','Horas de Lenox a valor normal',unitHours(r.deductedMinutes),r.deduction]);
+ if(r.deductedMinutes)entries.push(['Descuento de saldo','Horas presenciales a valor normal',unitHours(r.deductedMinutes),r.deduction]);
  if(adjusted.additions)entries.push(['Adicionales','',String(payEntries.filter(entry=>entry.kind==='additional').length),adjusted.additions]);
  if(adjusted.installments)entries.push(['Cuotas','Descuentos',String(payEntries.filter(entry=>entry.kind==='installment').length),-adjusted.installments]);
  $('salary-identity').textContent=accountName;
@@ -379,7 +379,7 @@ $('update-now').addEventListener('click',()=>{
 setInterval(checkRelease,5*60*1000);document.addEventListener('visibilitychange',checkRelease);checkRelease();
 
 
-function openEdit(date=null){editing=date;const extra=date===null;$('edit-title').textContent=extra?'Horas extra de Lenox sin sábados':dateLabel(date);$('edit-marks-fields').hidden=extra;$('edit-extra-fields').hidden=!extra;$('edit-first').required=false;$('edit-hours').required=extra;$('edit-minutes').required=extra;const r=mergeCorrections(data,corrections).find(r=>r.date===date);$('edit-first').value=r?.first||'';$('edit-last').value=r?.last||'';$('edit-hours').value=Math.floor((totals.extra||0)/60);$('edit-minutes').value=(totals.extra||0)%60;$('edit-error').textContent='';$('edit-note').textContent=extra?'Ajuste temporal del mes. Se descartan los cambios al recargar o actualizar desde Lenox. No altera fichajes ni sábados.':'Corrección temporal: recalcula el resumen, sueldo y Excel. Se descarta al recargar o actualizar desde Lenox.';$('edit-dialog').showModal()}
+function openEdit(date=null){editing=date;const extra=date===null;$('edit-title').textContent=extra?'Horas extra presenciales sin sábados':dateLabel(date);$('edit-marks-fields').hidden=extra;$('edit-extra-fields').hidden=!extra;$('edit-first').required=false;$('edit-hours').required=extra;$('edit-minutes').required=extra;const r=mergeCorrections(data,corrections).find(r=>r.date===date);$('edit-first').value=r?.first||'';$('edit-last').value=r?.last||'';$('edit-hours').value=Math.floor((totals.extra||0)/60);$('edit-minutes').value=(totals.extra||0)%60;$('edit-error').textContent='';$('edit-note').textContent=extra?'Ajuste temporal del mes. Se descartan los cambios al recargar o actualizar desde Lenox. No altera fichajes ni sábados.':'Corrección temporal: recalcula el resumen, sueldo y Excel. Se descarta al recargar o actualizar desde Lenox.';$('edit-dialog').showModal()}
 $('edit-extra').addEventListener('click',()=>openEdit());
 $('tbody').addEventListener('click',event=>{const button=event.target.closest('[data-edit-day]');if(button)openEdit(button.dataset.editDay)});
 $('edit-form').addEventListener('submit',event=>{event.preventDefault();const previous={corrections,extraOverrides};try{if(editing===null){const n=Number($('edit-hours').value)*60+Number($('edit-minutes').value);if(!Number.isInteger(n)||Number($('edit-hours').value)<0||Number($('edit-minutes').value)<0||Number($('edit-minutes').value)>59||n>60000)throw Error('Ingresá horas y minutos válidos.');extraOverrides={...extraOverrides,[$('from').value]:n}}else{const candidate={...corrections,[editing]:{first:$('edit-first').value,last:$('edit-last').value}};mergeCorrections(data,candidate);corrections=candidate}renderMonths();compute();$('edit-dialog').close()}catch(e){corrections=previous.corrections;extraOverrides=previous.extraOverrides;$('edit-error').textContent=e.message}});

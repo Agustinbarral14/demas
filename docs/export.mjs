@@ -57,7 +57,7 @@ function dailyReport(row){
 export function makeXlsx(rows,summary=null,accountName=''){
  const name=typeof accountName==='string'?accountName.trim():'';
  const month=summary?.month||rows[0]?.date.slice(0,7)||'';
- const headers=['Fecha','Tipo de jornada','Entrada','Inicio descanso','Fin descanso','Salida','Extras Lenox (min)','Extras remotas (min)','Tardanza (min)','Salida anticipada (min)','Sábado (min)','Feriado Lenox (min)','Feriado remoto (min)','Total feriado (min)','Observaciones'];
+ const headers=['Fecha','Tipo de jornada','Entrada','Inicio descanso','Fin descanso','Salida','Extras presenciales (min)','Extras remotas (min)','Tardanza (min)','Salida anticipada (min)','Sábado (min)','Feriado presencial (min)','Feriado remoto (min)','Total feriado (min)','Observaciones'];
  const headerRow=9,ref=`A${headerRow}:O${headerRow+rows.length}`;
  const body=rows.map((r,index)=>{
   const row=headerRow+index+1;
@@ -73,9 +73,9 @@ export function makeXlsx(rows,summary=null,accountName=''){
  const saturday=(totals.saturday||0)+saturdayRemote;
  const groupedExtras=(totals.extra||0)+saturday+ordinaryRemote,groupedHolidays=(totals.holiday||0)+holidayRemote;
  const tiles=[
-  ['Horas extra sin descuentos',timeLabel(groupedExtras)],['Extras de Lenox con sábados',timeLabel((totals.extra||0)+(totals.saturday||0))],
+  ['Horas extra sin descuentos',timeLabel(groupedExtras)],['Extras presenciales con sábados',timeLabel((totals.extra||0)+(totals.saturday||0))],
   ['Extras remotas con sábados',timeLabel(ordinaryRemote+saturdayRemote)],['Saldo de extras',timeLabel((totals.net||0)+ordinaryRemote+saturday)],
-  ['Horas de feriado nacional',timeLabel(groupedHolidays)],['Feriado de Lenox',timeLabel(totals.holiday||0)],
+  ['Horas de feriado nacional',timeLabel(groupedHolidays)],['Feriado presencial',timeLabel(totals.holiday||0)],
   ['Feriado remoto',timeLabel(holidayRemote)],['Incluidas · sábado',timeLabel(saturday)]
  ];
  const tileColumns=['A','E','I','M'],tileEnds=['D','H','L','O'];
@@ -105,10 +105,10 @@ export function makeXlsx(rows,summary=null,accountName=''){
  };
  if(summary){
   const entries=[
-   ['Extras Lenox según fichajes',summary.calculatedExtra],['Ajuste manual del mes',summary.adjustment],
-   ['Extras Lenox sin sábados',summary.extra],['Extras remotas',ordinaryRemote],['Total extras con sábados',groupedExtras],
+   ['Extras presenciales según fichajes',summary.calculatedExtra],['Ajuste manual del mes',summary.adjustment],
+   ['Extras presenciales sin sábados',summary.extra],['Extras remotas',ordinaryRemote],['Total extras con sábados',groupedExtras],
    ['Tardanzas',summary.late],['Salidas anticipadas',summary.early],['Saldo de horas',summary.net+ordinaryRemote+saturday],
-   ['Horas de sábado incluidas',saturday],['De sábado remoto',saturdayRemote],['Horas de feriado Lenox',summary.holiday],['Horas de feriado remoto',holidayRemote],['Total horas de feriados',groupedHolidays]
+   ['Horas de sábado incluidas',saturday],['De sábado remoto',saturdayRemote],['Horas de feriado presencial',summary.holiday],['Horas de feriado remoto',holidayRemote],['Total horas de feriados',groupedHolidays]
   ];
   files['[Content_Types].xml']=files['[Content_Types].xml'].replace('</Types>','<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
   files['xl/workbook.xml']=files['xl/workbook.xml'].replace('</sheets>','<sheet name="Resumen" sheetId="2" r:id="rId3"/></sheets>');
