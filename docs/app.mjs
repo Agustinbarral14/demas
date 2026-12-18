@@ -6,7 +6,7 @@ import {salaryEstimate,DEFAULT_SATURDAY_MULTIPLIER,NATIONAL_HOLIDAY_MULTIPLIER,v
 import {readWagePhoto} from './wage-photo.mjs?v=0.6.0';
 import {registeredMonths,neighboringMonth,monthDays} from './calendar.mjs?v=0.6.5';
 import {makeXlsx} from './export.mjs?v=0.6.12';
-import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.14';
+import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.15';
 let salaryPdfReport=null;
 const RESUME_KEY='demas-update-resume';let connectorVersion=null,releaseInfo=null;
 import {monthNames,validMonth,minutes,localDate,parseMarks,calculate,automaticSyncDue} from './core.mjs?v=0.6.5';

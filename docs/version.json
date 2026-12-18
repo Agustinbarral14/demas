@@ -1,5 +1,5 @@
 {
-  "version": "0.6.14",
+  "version": "0.6.15",
   "minimumConnectorVersion": "0.3.6",
-  "message": "Nuevo diseño del balance, calendario y resumen de sueldo."
+  "message": "El nuevo diseño de DeMás recupera el verde claro del saldo de horas."
 }
