@@ -22,3 +22,19 @@ export function paymentBalance(total,paid){
  if(!Number.isFinite(total)||!Number.isFinite(paid)||paid<0||paid>1000000000)throw Error('Ingresá un importe válido.');
  return Math.round((total-paid+Number.EPSILON)*100)/100;
 }
+
+export function validPayAdjustment(entry){
+ return Boolean(entry&&typeof entry.id==='string'&&entry.id.length>0&&entry.id.length<=64&&
+  ['additional','installment'].includes(entry.kind)&&typeof entry.label==='string'&&entry.label.length<=60&&
+  Number.isSafeInteger(entry.cents)&&entry.cents>0&&entry.cents<=100000000000);
+}
+
+export function applyPayAdjustments(base,entries){
+ let additions=0,installments=0;
+ for(const entry of entries){
+  if(!validPayAdjustment(entry))throw Error('El ajuste de sueldo no es válido.');
+  if(entry.kind==='additional')additions+=entry.cents;
+  else installments+=entry.cents;
+ }
+ return {additions:additions/100,installments:installments/100,total:(Math.round(base*100)+additions-installments)/100};
+}

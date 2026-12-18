@@ -1,4 +1,4 @@
-DeMás — Conector Chrome 0.3.8
+DeMás — Conector Chrome 0.3.9
 
 1. Extraé el ZIP.
 2. Abrí chrome://extensions en Chrome. Activá Modo de desarrollador.
@@ -21,3 +21,5 @@ Versión 0.3.6: abre Marcaciones y lee el Historial del nuevo portal de Lenox. A
 Versión 0.3.7: permite importar fichajes remotos visibles en el Portal de Personal. Requiere permiso de Chrome para ese dominio. Primero iniciá sesión y abrí Fichaje remoto en una pestaña. En DeMás elegí Fichaje remoto e Importar fichajes.
 
 Versión 0.3.8: Importar fichajes abre Fichaje remoto en el Portal de Personal y vuelve a DeMás al terminar. Si la sesión venció, iniciá sesión en el portal y volvé a importar.
+
+Versión 0.3.9: abre el panel de Lenox, espera la opción Marcaciones y entra al Historial. La lectura inicial comienza el 1 de enero de 2025.

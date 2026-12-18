@@ -1,20 +1,40 @@
 import {makeSalaryPdf} from './salary-pdf.mjs?v=0.6.8';
 import {REMOTE_MULTIPLIER,portalRemoteMarks,manualRemoteMarks,summarizeRemote} from './remote.mjs';
 import {hasHolidayCalendar,holidayType} from './holidays.mjs?v=0.6.5';
-import {mergeCorrections,monthCalculation,paymentBalance} from './adjustments.mjs?v=0.6.5';
+import {mergeCorrections,monthCalculation,paymentBalance,validPayAdjustment,applyPayAdjustments} from './adjustments.mjs?v=0.6.11';
 import {salaryEstimate,DEFAULT_SATURDAY_MULTIPLIER,NATIONAL_HOLIDAY_MULTIPLIER,validSaturdayMultiplier,WAGE_SOURCE,WAGE_IMAGE,SCALES} from './salary.mjs?v=0.6.10';
 import {readWagePhoto} from './wage-photo.mjs?v=0.6.0';
 import {registeredMonths,neighboringMonth,monthDays} from './calendar.mjs?v=0.6.5';
 import {makeXlsx} from './export.mjs?v=0.6.8';
-import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.10';
+import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.11';
 let salaryPdfReport=null;
 const RESUME_KEY='demas-update-resume';let connectorVersion=null,releaseInfo=null;
 import {monthNames,validMonth,minutes,localDate,parseMarks,calculate,automaticSyncDue} from './core.mjs?v=0.6.5';
 const $=id=>document.getElementById(id);let data=[],active='all',start=540,end=1080,rows=[],totals={},saturday={},holiday={},source='empty',loadedAt=null,bridge=false,busy=false,connected=false,requestNumber=0;const requests=new Map();
 let accountName='',corrections={},extraOverrides={},payments={},editing=null;
 let remotePortalMarks=[], manualRemoteDays=new Map(), remoteDays=new Map(), remoteMinutes=0, remoteHolidayMinutes=0;
+const paySettingsKey=(name=accountName)=>'demas-pay-adjustments-v1:'+encodeURIComponent(name);
+function paySettings(name=accountName){
+ try{
+  const stored=JSON.parse(localStorage.getItem(paySettingsKey(name))||'{}')||{};
+  return Object.fromEntries(Object.entries(stored).filter(([month,entries])=>validMonth(month)&&Array.isArray(entries))
+   .map(([month,entries])=>[month,entries.filter(validPayAdjustment)]).filter(([,entries])=>entries.length));
+ }catch{return {}}
+}
+function migratePaySettings(name){
+ const pending=paySettings('');
+ if(!Object.keys(pending).length)return;
+ const current=paySettings(name);
+ for(const [month,entries] of Object.entries(pending)){
+  current[month]=[...new Map([...(current[month]||[]),...entries].map(entry=>[entry.id,entry])).values()];
+ }
+ try{
+  localStorage.setItem(paySettingsKey(name),JSON.stringify(current));
+  localStorage.removeItem(paySettingsKey(''));
+ }catch{}
+}
 function calendarRecords(){
- return [...mergeCorrections(data,corrections),...remoteDays.values()];
+ return [...mergeCorrections(data,corrections),...remoteDays.values(),...Object.keys(paySettings()).map(month=>({date:month+'-01'}))];
 }
 function updateRemoteCalendar(){
  const imported=remotePortalMarks.filter(mark=>!manualRemoteDays.has(mark.date));
@@ -53,7 +73,6 @@ function compute(){if(!validMonth($('from').value)||!validMonth($('to').value))r
 function nonworkingExtras(){
  return rows.reduce((minutes,row)=>minutes+(row.dayType==='nonworking'?row.before+row.after:0),0);
 }
-const saturdayDetail=minutes=>minutes?' · Incluye sábado '+plain(minutes):'';
 const extraHours=()=>totals.extra+(saturday.minutes||0)+remoteMinutes;
 const netHours=()=>totals.net+(saturday.minutes||0)+remoteMinutes;
 const hourSources=(lenox,remote)=>`Lenox ${plain(lenox)} · Remoto ${plain(remote)}`;
@@ -63,14 +82,16 @@ function render(){const from=$('from').value,to=$('to').value,has=rows.length>0|
  remoteMinutes=remoteMonth.reduce((total,day)=>total+day.minutes,0)-remoteHolidayMinutes;
  const holidayDays=monthDays(from,rows).filter(row=>row.dayType==='holiday'&&(row.hasMarks||remoteDays.has(row.date)));
  $('holiday-card').hidden=!holidayDays.length;
- $('holiday-value').innerHTML=duration(holiday.minutes+remoteHolidayMinutes);
- $('holiday-count').textContent=hourSources(holiday.minutes,remoteHolidayMinutes);
+ $('holiday-value').innerHTML=has?duration(holiday.minutes+remoteHolidayMinutes):'—';
+ $('holiday-count').textContent=holiday.minutes||remoteHolidayMinutes?hourSources(holiday.minutes,remoteHolidayMinutes):'';
  $('holiday-rows').innerHTML=holidayDays.map(row=>{
   const local=row.holidayMinutes||0,remote=remoteDays.get(row.date);
   const pending=row.pending||remote?.pending;
   return `<tr><td>${dateLabel(row.date)}</td><td>${row.first||'—'}</td><td>${row.last||(row.hasMarks?'Pendiente':'—')}</td><td>${plain(local+(remote?.minutes||0))}${pending?' · Provisional':''}<small class="hours-origin">${hourSources(local,remote?.minutes||0)}</small></td></tr>`;
  }).join('');
- $('ordinary-origin').textContent=has?hourSources(totals.extra+saturday.minutes,remoteMinutes)+saturdayDetail(saturday.minutes):'';
+ $('extra-normal').textContent=has?'Normales '+plain(totals.extra+remoteMinutes):'';
+ $('extra-saturday').textContent=has?'Sábados '+plain(saturday.minutes):'';
+ $('ordinary-origin').textContent=has?hourSources(totals.extra,remoteMinutes):'';
  const pendingRemote=remoteMonth.filter(day=>day.pending).length;
  $('remote-month-note').hidden=!pendingRemote;
  $('remote-month-note').textContent=pendingRemote?`Remotos pendientes · ${pendingRemote}`:'';
@@ -125,7 +146,7 @@ async function sync(fromDialog=false,full=false){
  try{const hello=await callBridge('HELLO',{},2500);connectorVersion=hello.version;updateConnectorNotice();if(compareVersions(connectorVersion,releaseInfo?.minimumConnectorVersion||MIN_CONNECTOR)<0)throw Error('Actualizá el conector desde Mi conexión para leer el historial completo.');
  const firstConnection=!connected&&source==='empty',history=full||!connected,current=localDate().slice(0,7);const result=await readThroughConnector(history?'HISTORY':'SYNC',history?{}:{from:current,to:current});if(!Array.isArray(result.records))throw Error('El conector devolvió una respuesta inesperada.');
  const incoming=result.records.length?parseMarks(result.records.map(r=>r.date+';'+r.first+';'+(r.last||'')).join('\n')):[];data=history?incoming:[...data.filter(r=>r.date.slice(0,7)!==current),...incoming];
- if(typeof result.accountName==='string'&&result.accountName.trim()){const nextName=result.accountName.trim().slice(0,100);if(nextName!==accountName){const pending=!accountName?{corrections,extraOverrides,payments}:null;loadPersonal(nextName);if(pending){corrections={...corrections,...pending.corrections};extraOverrides={...extraOverrides,...pending.extraOverrides};payments={...payments,...pending.payments};savePersonal();try{sessionStorage.removeItem('demas-unidentified-personal')}catch{}}}}
+ if(typeof result.accountName==='string'&&result.accountName.trim()){const nextName=result.accountName.trim().slice(0,100);if(nextName!==accountName){if(!accountName)migratePaySettings(nextName);const pending=!accountName?{corrections,extraOverrides,payments}:null;loadPersonal(nextName);if(pending){corrections={...corrections,...pending.corrections};extraOverrides={...extraOverrides,...pending.extraOverrides};payments={...payments,...pending.payments};savePersonal();try{sessionStorage.removeItem('demas-unidentified-personal')}catch{}}}}
  corrections={};extraOverrides={};
  source='lenox';connected=true;bridge=true;loadedAt=new Date();$('source-title').textContent=accountName||'Tu sesión de Lenox';status('Actualizado '+loadedAt.toLocaleString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+' · '+result.markCount+' fichajes');if(firstConnection&&data.length&&!data.some(r=>r.date.slice(0,7)===$('from').value))setMonth(registeredMonths(data).at(-1));renderMonths();compute();if(fromDialog)$('connection-dialog').close();
  }catch(e){status('No se pudo actualizar: '+e.message+(loadedAt?' Se conserva la última lectura.':''));if(fromDialog)$('extension-state').textContent=e.message}
@@ -197,6 +218,35 @@ async function readPhoto(pasted){
  }catch(e){console.warn('Lectura de paritarias:',e.message);$('wage-photo-status').textContent='No se pudo leer con certeza. Probá con el cuadro completo y nítido; verificá también tu conexión para cargar el lector.'}
  finally{$('wage-photo').disabled=false;$('wage-photo').value=''}
 }
+function saveMonthPayAdjustments(entries){
+ const month=$('from').value,settings=paySettings();
+ if(entries.length)settings[month]=entries;
+ else delete settings[month];
+ localStorage.setItem(paySettingsKey(),JSON.stringify(settings));
+ renderMonths();
+ renderSalary();
+}
+
+function renderPayAdjustments(entries,money){
+ const list=$('salary-adjustment-list');
+ list.hidden=!entries.length;
+ list.replaceChildren(...entries.map(entry=>{
+  const item=document.createElement('li'),name=document.createElement('span'),amount=document.createElement('strong'),remove=document.createElement('button');
+  const type=entry.kind==='additional'?'Adicional':'Cuota';
+  name.textContent=entry.label?type+' · '+entry.label:type;
+  amount.textContent=money(entry.cents/100*(entry.kind==='additional'?1:-1));
+  remove.type='button';remove.className='edit-small';remove.textContent='Quitar';
+  remove.setAttribute('aria-label','Quitar '+name.textContent);
+  remove.addEventListener('click',()=>{
+   try{
+    saveMonthPayAdjustments(entries.filter(candidate=>candidate.id!==entry.id));
+    $('salary-adjustment-status').textContent='Ajuste quitado.';
+   }catch{$('salary-adjustment-status').textContent='No se pudo guardar el cambio en este navegador.'}
+  });
+  item.append(name,amount,remove);
+  return item;
+ }));
+}
 function renderSalary(){
  salaryPdfReport=null;
  const category=Number($('salary-category').value),hireDate=$('salary-hire').value;
@@ -211,14 +261,18 @@ function renderSalary(){
  const lateCount=rows.filter(r=>!r.saturday&&r.late>0).length,earlyCount=rows.filter(r=>!r.saturday&&r.early>0).length;
  const r=salaryEstimate({month:$('from').value,category,hireDate:hireDate+'-01',netMinutes:totals.net||0,nonworkingMinutes:Math.min(totals.extra||0,nonworkingExtras()),saturdayMinutes:saturday.minutes||0,holidayMinutes:holiday.minutes||0,remoteMinutes,remoteHolidayMinutes,saturdayMultiplier,lateCount,earlyCount,hasAttendance:rows.length>0&&(source==='lenox'||rows.some(r=>r.manual)),scales:wageScales});
  const money=n=>n.toLocaleString('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:2,maximumFractionDigits:2});
- $('salary-result').hidden=false;$('salary-total').textContent=money(r.total);$('salary-total-label').textContent=r.hasAttendance?'Total estimado':(remoteMinutes||remoteHolidayMinutes)?'Subtotal con extras remotas':'Subtotal sin asistencia';
+ const payEntries=paySettings()[r.month]||[];
+ const adjusted=applyPayAdjustments(r.total,payEntries);
+ renderPayAdjustments(payEntries,money);
+ $('salary-result').hidden=false;$('salary-total').textContent=money(adjusted.total);$('salary-total-label').textContent=r.hasAttendance?'Total estimado':(remoteMinutes||remoteHolidayMinutes)?'Subtotal con extras remotas':'Subtotal sin asistencia';
  $('salary-month').textContent=monthLabel(r.month);$('salary-scale').textContent=(r.carried?'Última escala disponible: ':'Escala: ')+monthLabel(r.scaleMonth)+(r.method==='photo'?' · Foto revisada por vos':'');
  for(const[id,url]of [['salary-source',r.source],['salary-table',r.image]]){$(id).hidden=r.method==='photo';try{const parsed=new URL(url);if(parsed.protocol==='https:'&&parsed.hostname==='fgb.org.ar')$(id).href=parsed.href}catch{}}
  $('salary-rate').textContent=money(r.rate)+' / h';
- $('salary-paid').value=payments[r.month]===undefined?'':String(payments[r.month]);const remaining=paymentBalance(r.total,payments[r.month]||0);$('salary-remaining-label').textContent=remaining<0?'Cobrado de más':'Falta cobrar';$('salary-remaining').textContent=money(Math.abs(remaining));$('salary-remaining').style.color=remaining<0?'var(--red)':'var(--green)';
+ $('salary-paid').value=payments[r.month]===undefined?'':String(payments[r.month]);const remaining=paymentBalance(adjusted.total,payments[r.month]||0);$('salary-remaining-label').textContent=remaining<0?'Cobrado de más':'Falta cobrar';$('salary-remaining').textContent=money(Math.abs(remaining));$('salary-remaining').style.color=remaining<0?'var(--red)':'var(--green)';
  const decimal=n=>n.toLocaleString('es-AR',{maximumFractionDigits:2});
  const unitHours=n=>decimal(n/60)+' h';
- const ordinaryNote=hourSources(r.lenoxExtraMinutes+r.paidSaturdayMinutes,remoteMinutes)+saturdayDetail(r.paidSaturdayMinutes)+(r.paidSaturdayMinutes?' ×'+decimal(saturdayMultiplier):'');
+ const ordinaryNote='Normales '+plain(r.lenoxExtraMinutes+remoteMinutes)+(remoteMinutes?' (remoto '+plain(remoteMinutes)+')':'')+
+  ' · Sábados '+plain(r.paidSaturdayMinutes)+(r.paidSaturdayMinutes?' ×'+decimal(saturdayMultiplier):'');
  const holidayMinutes=r.lenoxHolidayMinutes+remoteHolidayMinutes;
  const holidayNote=hourSources(r.lenoxHolidayMinutes,remoteHolidayMinutes);
  const entries=[
@@ -229,6 +283,8 @@ function renderSalary(){
   ['Presentismo','25% · '+lateCount+' llegadas tarde · '+earlyCount+' salidas anticipadas',r.hasAttendance?(r.eligible?'1':'0'):'—',r.presentism],
  ];
  if(r.deductedMinutes)entries.push(['Descuento de saldo','Horas de Lenox a valor normal',unitHours(r.deductedMinutes),r.deduction]);
+ if(adjusted.additions)entries.push(['Adicionales','',String(payEntries.filter(entry=>entry.kind==='additional').length),adjusted.additions]);
+ if(adjusted.installments)entries.push(['Cuotas','Descuentos',String(payEntries.filter(entry=>entry.kind==='installment').length),-adjusted.installments]);
  $('salary-identity').textContent=accountName;
  const metadata=[['Período',monthLabel(r.month)],['Ingreso',monthLabel(hireDate)],['Categoría',String(category)],
   ['Valor hora',money(r.rate)],['Horas base por día','9 h'],['Días base',String(r.days)],['Antigüedad por año',money(r.seniorityRate)]];
@@ -242,13 +298,13 @@ function renderSalary(){
   quantity.textContent=units;amount.textContent=money(value);if(value<0)amount.className='red';
   row.append(concept,quantity,amount);return row;
  }));
- $('salary-table-total').textContent=money(r.total);
+ $('salary-table-total').textContent=money(adjusted.total);
  const notes=[];if(!r.hasAttendance)notes.push('Falta la asistencia de Lenox.');else if(r.provisional)notes.push('Mes en curso.');
  if(rows.some(x=>x.pending||reviewReason(x)))notes.push('Hay fichajes por revisar.');
  if(r.paidExtraMinutes%60||holidayMinutes%60)notes.push('Extras y feriados liquidados en horas redondeadas.');
  notes.push('Estimación sin aportes, retenciones ni aguinaldo.');
  $('salary-status').textContent=notes.join(' ');
- salaryPdfReport={name:accountName,metadata,entries:entries.map(([label,detail,units,value])=>[label,detail,units,money(value)]),total:money(r.total),notes:notes.join(' ')};
+ salaryPdfReport={name:accountName,metadata,entries:entries.map(([label,detail,units,value])=>[label,detail,units,money(value)]),total:money(adjusted.total),notes:notes.join(' ')};
  }catch(e){$('salary-status').textContent=e.message}
 }
 function renderEnhancements(){
@@ -323,6 +379,22 @@ $('edit-extra').addEventListener('click',()=>openEdit());
 $('tbody').addEventListener('click',event=>{const button=event.target.closest('[data-edit-day]');if(button)openEdit(button.dataset.editDay)});
 $('edit-form').addEventListener('submit',event=>{event.preventDefault();const previous={corrections,extraOverrides};try{if(editing===null){const n=Number($('edit-hours').value)*60+Number($('edit-minutes').value);if(!Number.isInteger(n)||Number($('edit-hours').value)<0||Number($('edit-minutes').value)<0||Number($('edit-minutes').value)>59||n>60000)throw Error('Ingresá horas y minutos válidos.');extraOverrides={...extraOverrides,[$('from').value]:n}}else{const candidate={...corrections,[editing]:{first:$('edit-first').value,last:$('edit-last').value}};mergeCorrections(data,candidate);corrections=candidate}renderMonths();compute();$('edit-dialog').close()}catch(e){corrections=previous.corrections;extraOverrides=previous.extraOverrides;$('edit-error').textContent=e.message}});
 $('edit-reset').addEventListener('click',()=>{const previous={corrections,extraOverrides};try{if(editing===null){extraOverrides={...extraOverrides};delete extraOverrides[$('from').value]}else{corrections={...corrections};delete corrections[editing]}renderMonths();compute();$('edit-dialog').close()}catch(e){corrections=previous.corrections;extraOverrides=previous.extraOverrides;$('edit-error').textContent=e.message}});
+$('salary-adjustment-form').addEventListener('submit',event=>{
+ event.preventDefault();
+ const form=event.currentTarget;
+ const item={id:crypto.randomUUID(),kind:$('salary-adjustment-kind').value,label:$('salary-adjustment-label').value.trim(),cents:Math.round($('salary-adjustment-amount').valueAsNumber*100)};
+ if(!validPayAdjustment(item)){
+  $('salary-adjustment-status').textContent='Ingresá un importe válido.';
+  return;
+ }
+ try{
+  const monthly=paySettings()[$('from').value]||[];
+  saveMonthPayAdjustments([...monthly,item]);
+  form.reset();
+  $('salary-adjustment-status').textContent='Ajuste guardado para '+monthLabel($('from').value)+'.';
+ }catch{$('salary-adjustment-status').textContent='No se pudo guardar el ajuste en este navegador.'}
+});
+
 $('salary-paid').addEventListener('change',()=>{const month=$('from').value,previous=payments;try{const paid=Number($('salary-paid').value);paymentBalance(0,paid);payments={...payments,[month]:paid};savePersonal();renderSalary()}catch(e){payments=previous;$('salary-paid').value=String(payments[month]||'');$('salary-status').textContent=e.message}});
 
 $('nav-marks').addEventListener('click',()=>setFilter('all',true));
