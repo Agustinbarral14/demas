@@ -1,5 +1,5 @@
 {
   "version": "0.6.13",
   "minimumConnectorVersion": "0.3.6",
-  "message": "Saldo de horas y extras más visibles, con Presenciales y Remoto en líneas separadas."
+  "message": "Saldo de horas más visible y extras de feriados en violeta."
 }
