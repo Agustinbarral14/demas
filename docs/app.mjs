@@ -2,11 +2,11 @@ import {makeSalaryPdf} from './salary-pdf.mjs?v=0.6.8';
 import {REMOTE_MULTIPLIER,portalRemoteMarks,manualRemoteMarks,summarizeRemote,remoteExtraGroup} from './remote.mjs?v=0.6.12';
 import {hasHolidayCalendar} from './holidays.mjs?v=0.6.5';
 import {mergeCorrections,monthCalculation,paymentBalance,validPayAdjustment,applyPayAdjustments} from './adjustments.mjs?v=0.6.11';
-import {salaryEstimate,DEFAULT_SATURDAY_MULTIPLIER,NATIONAL_HOLIDAY_MULTIPLIER,validSaturdayMultiplier,WAGE_SOURCE,WAGE_IMAGE,SCALES} from './salary.mjs?v=0.6.12';
+import {salaryEstimate,DEFAULT_SATURDAY_MULTIPLIER,NATIONAL_HOLIDAY_MULTIPLIER,validSaturdayMultiplier,WAGE_SOURCE,WAGE_IMAGE,SCALES} from './salary.mjs?v=0.6.16';
 import {readWagePhoto} from './wage-photo.mjs?v=0.6.0';
 import {registeredMonths,neighboringMonth,monthDays} from './calendar.mjs?v=0.6.5';
 import {makeXlsx} from './export.mjs?v=0.6.12';
-import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.15';
+import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.16';
 let salaryPdfReport=null;
 const RESUME_KEY='demas-update-resume';let connectorVersion=null,releaseInfo=null;
 import {monthNames,validMonth,minutes,localDate,parseMarks,calculate,automaticSyncDue} from './core.mjs?v=0.6.5';
@@ -283,12 +283,11 @@ function renderSalary(){
  const unitHours=n=>decimal(n/60)+' h';
  const ordinaryNote='Presenciales '+plain(r.lenoxExtraMinutes)+(remoteMinutes?' · Remoto '+plain(remoteMinutes):'')+
   ' · Sábados '+plain(r.paidSaturdayMinutes)+(remoteSaturdayMinutes?' (remoto '+plain(remoteSaturdayMinutes)+')':'')+(r.paidSaturdayMinutes?' ×'+decimal(saturdayMultiplier):'');
- const holidayMinutes=r.lenoxHolidayMinutes+remoteHolidayMinutes;
  const holidayNote=hourSources(r.lenoxHolidayMinutes,remoteHolidayMinutes);
  const entries=[
   ['Horas de sueldo base',r.days+' días × 9 h',unitHours(r.days*9*60),r.base],
-  ['Horas extra',`Real ${plain(r.paidExtraMinutes)} · ${ordinaryNote}`,decimal(r.extraPaidHours)+' h',r.extraPay],
-  ['Horas de feriados nacionales',`Real ${plain(holidayMinutes)} · ${holidayNote} · ×2`,decimal(r.holidayPaidHours)+' h',r.holidayPay],
+  ['Horas extra',ordinaryNote,plain(r.paidExtraMinutes),r.extraPay],
+  ['Horas de feriados nacionales',holidayNote+' · ×2',plain(r.paidHolidayMinutes),r.holidayPay],
   ['Antigüedad',money(r.seniorityRate)+' por año',decimal(r.years)+' años',r.seniority],
   ['Presentismo','25% · '+lateCount+' llegadas tarde · '+earlyCount+' salidas anticipadas',r.hasAttendance?(r.eligible?'1':'0'):'—',r.presentism],
  ];
@@ -311,7 +310,6 @@ function renderSalary(){
  $('salary-table-total').textContent=money(adjusted.total);
  const notes=[];if(!r.hasAttendance)notes.push('Falta la asistencia de Lenox.');else if(r.provisional)notes.push('Mes en curso.');
  if(rows.some(x=>x.pending||reviewReason(x)))notes.push('Hay fichajes por revisar.');
- if(r.paidExtraMinutes%60||holidayMinutes%60)notes.push('Extras y feriados liquidados en horas redondeadas.');
  notes.push('Estimación sin aportes, retenciones ni aguinaldo.');
  $('salary-status').textContent=notes.join(' ');
  salaryPdfReport={name:accountName,metadata,entries:entries.map(([label,detail,units,value])=>[label,detail,units,money(value)]),total:money(adjusted.total),notes:notes.join(' ')};

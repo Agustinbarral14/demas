@@ -5,7 +5,7 @@ assert.equal(serviceYears('2020-09-30','2026-09-29'),5);assert.equal(serviceYear
 assert.throws(()=>serviceYears('2026-02-30','2026-10-03'));
 const params={month:'2026-09',category:1,hireDate:'2020-09-30',today:'2026-10-03',netMinutes:90,saturdayMinutes:120,lateCount:4,earlyCount:3,hasAttendance:true};
 const r=salaryEstimate(params);
-assert.equal(r.base,1268726.58);assert.equal(r.presentism,317181.65);assert.equal(r.extra,14417.35);assert.equal(r.saturdays,19223.13);assert.equal(r.seniority,89305.62);assert.equal(r.total,1713660.11);
+assert.equal(r.base,1268726.58);assert.equal(r.presentism,317181.65);assert.equal(r.extra,14417.35);assert.equal(r.saturdays,19223.13);assert.equal(r.seniority,89305.62);assert.equal(r.total,1708854.33);
 assert.equal(salaryEstimate({...params,lateCount:5}).presentism,0);
 assert.equal(salaryEstimate({...params,earlyCount:4}).presentism,0);
 assert.equal(salaryEstimate({...params,lateCount:4,earlyCount:3}).eligible,true);
@@ -25,7 +25,7 @@ assert.throws(()=>salaryEstimate({...params,saturdayMultiplier:0}));
 
 const workedHoliday=salaryEstimate({...params,holidayMinutes:90});
 assert.equal(workedHoliday.holidays,19223.13);
-assert.equal(workedHoliday.total,1739290.95);
+assert.equal(workedHoliday.total,1728077.46);
 assert.equal(workedHoliday.saturdays,r.saturdays);
 assert.equal(workedHoliday.extra,r.extra);
 assert.equal(salaryEstimate({...params,holidayMinutes:0}).total,r.total);
@@ -57,7 +57,7 @@ const bothOnHoliday=salaryEstimate({...params,holidayMinutes:120,remoteHolidayMi
 assert.equal(bothOnHoliday.holidays,25630.84);
 assert.equal(bothOnHoliday.remoteHolidays,12815.42);
 assert.equal(bothOnHoliday.remote,9611.57);
-assert.equal(bothOnHoliday.total,1761717.94);
+assert.equal(bothOnHoliday.total,1756912.15);
 assert.equal(salaryEstimate({...params,hasAttendance:false,remoteHolidayMinutes:60}).remoteHolidays,12815.42);
 
 // Las extras de un día no laborable conservan el recargo aunque haya descuentos ordinarios.
@@ -75,28 +75,27 @@ assert.equal(groupedExtras.extraPay,44853.97);
 assert.equal(groupedExtras.saturdays,25630.84);
 assert.equal(salaryEstimate({...params,hasAttendance:false,saturdayMinutes:120,remoteMinutes:60}).paidExtraMinutes,60);
 
-const rounded=salaryEstimate({...params,netMinutes:1632,saturdayMinutes:0,holidayMinutes:322});
-assert.equal(rounded.paidExtraMinutes,1632);
-assert.equal(rounded.extraPaidHours,27);
-assert.equal(rounded.extraPay,259512.26);
-assert.equal(rounded.holidayPaidHours,5);
-assert.equal(rounded.holidayPay,64077.10);
+const actualTime=salaryEstimate({...params,netMinutes:1632,saturdayMinutes:0,holidayMinutes:322});
+assert.equal(actualTime.paidExtraMinutes,1632);
+assert.equal(actualTime.extraPay,261434.57);
+assert.equal(actualTime.paidHolidayMinutes,322);
+assert.equal(actualTime.holidayPay,68776.09);
 
-const threshold=salaryEstimate({...params,netMinutes:0,saturdayMinutes:0,remoteMinutes:30,remoteHolidayMinutes:29});
-assert.equal(threshold.extraPaidHours,1);
-assert.equal(threshold.extraPay,9611.57);
-assert.equal(threshold.holidayPaidHours,0);
-assert.equal(threshold.holidayPay,0);
+const shortShifts=salaryEstimate({...params,netMinutes:0,saturdayMinutes:0,remoteMinutes:30,remoteHolidayMinutes:29});
+assert.equal(shortShifts.paidExtraMinutes,30);
+assert.equal(shortShifts.extraPay,4805.78);
+assert.equal(shortShifts.paidHolidayMinutes,29);
+assert.equal(shortShifts.holidayPay,6194.12);
 
 const mixed=salaryEstimate({...params,netMinutes:90,saturdayMinutes:90,saturdayMultiplier:2,remoteMinutes:30,remoteHolidayMinutes:330});
-assert.equal(mixed.extraPaidHours,4);
-assert.equal(mixed.extraPay,43938.58);
-assert.equal(mixed.holidayPaidHours,6);
-assert.equal(mixed.holidayPay,76892.52);
+assert.equal(mixed.paidExtraMinutes,210);
+assert.equal(mixed.extraPay,38446.26);
+assert.equal(mixed.paidHolidayMinutes,330);
+assert.equal(mixed.holidayPay,70484.81);
 
 const joinedSaturday=salaryEstimate({...params,netMinutes:0,saturdayMinutes:60,remoteSaturdayMinutes:60,saturdayMultiplier:2});
 assert.equal(joinedSaturday.paidSaturdayMinutes,120);
-assert.equal(joinedSaturday.extraPaidHours,2);
+assert.equal(joinedSaturday.paidExtraMinutes,120);
 assert.equal(joinedSaturday.extraPay,25630.84);
 assert.equal(salaryEstimate({...params,netMinutes:0,saturdayMinutes:60,remoteSaturdayMinutes:60,saturdayMultiplier:2,hasAttendance:false}).extraPay,12815.42);
 const {remoteExtraGroup}=await import('../docs/remote.mjs');

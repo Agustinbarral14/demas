@@ -1,5 +1,5 @@
 {
-  "version": "0.6.15",
+  "version": "0.6.16",
   "minimumConnectorVersion": "0.3.6",
-  "message": "El nuevo diseño de DeMás recupera el verde claro del saldo de horas."
+  "message": "Haberes usa los minutos reales y el saldo recupera el verde oscuro."
 }
