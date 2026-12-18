@@ -1,3 +1,4 @@
+import {holidayType} from './holidays.mjs?v=0.6.5';
 import {localDate,minutes,normalizeDate} from './core.mjs';
 
 export const REMOTE_MULTIPLIER = 1.5;
@@ -63,4 +64,11 @@ export function summarizeRemote(marks) {
   summaries.set(date,day);
  }
  return summaries;
+}
+
+
+export function remoteExtraGroup(date){
+ const type=holidayType(date);
+ if(type==='holiday')return 'holiday';
+ return !type&&new Date(date+'T12:00:00Z').getUTCDay()===6?'saturday':'ordinary';
 }

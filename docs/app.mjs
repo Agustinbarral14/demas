@@ -1,18 +1,18 @@
 import {makeSalaryPdf} from './salary-pdf.mjs?v=0.6.8';
-import {REMOTE_MULTIPLIER,portalRemoteMarks,manualRemoteMarks,summarizeRemote} from './remote.mjs';
-import {hasHolidayCalendar,holidayType} from './holidays.mjs?v=0.6.5';
+import {REMOTE_MULTIPLIER,portalRemoteMarks,manualRemoteMarks,summarizeRemote,remoteExtraGroup} from './remote.mjs?v=0.6.12';
+import {hasHolidayCalendar} from './holidays.mjs?v=0.6.5';
 import {mergeCorrections,monthCalculation,paymentBalance,validPayAdjustment,applyPayAdjustments} from './adjustments.mjs?v=0.6.11';
-import {salaryEstimate,DEFAULT_SATURDAY_MULTIPLIER,NATIONAL_HOLIDAY_MULTIPLIER,validSaturdayMultiplier,WAGE_SOURCE,WAGE_IMAGE,SCALES} from './salary.mjs?v=0.6.10';
+import {salaryEstimate,DEFAULT_SATURDAY_MULTIPLIER,NATIONAL_HOLIDAY_MULTIPLIER,validSaturdayMultiplier,WAGE_SOURCE,WAGE_IMAGE,SCALES} from './salary.mjs?v=0.6.12';
 import {readWagePhoto} from './wage-photo.mjs?v=0.6.0';
 import {registeredMonths,neighboringMonth,monthDays} from './calendar.mjs?v=0.6.5';
-import {makeXlsx} from './export.mjs?v=0.6.8';
-import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.11';
+import {makeXlsx} from './export.mjs?v=0.6.12';
+import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.12';
 let salaryPdfReport=null;
 const RESUME_KEY='demas-update-resume';let connectorVersion=null,releaseInfo=null;
 import {monthNames,validMonth,minutes,localDate,parseMarks,calculate,automaticSyncDue} from './core.mjs?v=0.6.5';
 const $=id=>document.getElementById(id);let data=[],active='all',start=540,end=1080,rows=[],totals={},saturday={},holiday={},source='empty',loadedAt=null,bridge=false,busy=false,connected=false,requestNumber=0;const requests=new Map();
 let accountName='',corrections={},extraOverrides={},payments={},editing=null;
-let remotePortalMarks=[], manualRemoteDays=new Map(), remoteDays=new Map(), remoteMinutes=0, remoteHolidayMinutes=0;
+let remotePortalMarks=[], manualRemoteDays=new Map(), remoteDays=new Map(), remoteMinutes=0, remoteSaturdayMinutes=0, remoteHolidayMinutes=0;
 const paySettingsKey=(name=accountName)=>'demas-pay-adjustments-v1:'+encodeURIComponent(name);
 function paySettings(name=accountName){
  try{
@@ -73,13 +73,15 @@ function compute(){if(!validMonth($('from').value)||!validMonth($('to').value))r
 function nonworkingExtras(){
  return rows.reduce((minutes,row)=>minutes+(row.dayType==='nonworking'?row.before+row.after:0),0);
 }
-const extraHours=()=>totals.extra+(saturday.minutes||0)+remoteMinutes;
-const netHours=()=>totals.net+(saturday.minutes||0)+remoteMinutes;
-const hourSources=(lenox,remote)=>`Lenox ${plain(lenox)} · Remoto ${plain(remote)}`;
+const netHours=()=>totals.net+saturday.minutes+remoteSaturdayMinutes+remoteMinutes;
+const hourSources=(lenox,remote)=>`Presenciales ${plain(lenox)} · Remoto ${plain(remote)}`;
 function render(){const from=$('from').value,to=$('to').value,has=rows.length>0||extraOverrides[from]!==undefined||[...remoteDays.keys()].some(date=>date.startsWith(from)),lateN=rows.filter(r=>r.late>0).length,earlyN=rows.filter(r=>r.early>0).length;
  const remoteMonth=[...remoteDays.values()].filter(day=>day.date.startsWith(from));
- remoteHolidayMinutes=remoteMonth.filter(day=>holidayType(day.date)==='holiday').reduce((total,day)=>total+day.minutes,0);
- remoteMinutes=remoteMonth.reduce((total,day)=>total+day.minutes,0)-remoteHolidayMinutes;
+ const remoteByGroup={ordinary:0,saturday:0,holiday:0};
+ for(const day of remoteMonth)remoteByGroup[remoteExtraGroup(day.date)]+=day.minutes;
+ remoteMinutes=remoteByGroup.ordinary;
+ remoteSaturdayMinutes=remoteByGroup.saturday;
+ remoteHolidayMinutes=remoteByGroup.holiday;
  const holidayDays=monthDays(from,rows).filter(row=>row.dayType==='holiday'&&(row.hasMarks||remoteDays.has(row.date)));
  $('holiday-card').hidden=!holidayDays.length;
  $('holiday-value').innerHTML=has?duration(holiday.minutes+remoteHolidayMinutes):'—';
@@ -89,8 +91,13 @@ function render(){const from=$('from').value,to=$('to').value,has=rows.length>0|
   const pending=row.pending||remote?.pending;
   return `<tr><td>${dateLabel(row.date)}</td><td>${row.first||'—'}</td><td>${row.last||(row.hasMarks?'Pendiente':'—')}</td><td>${plain(local+(remote?.minutes||0))}${pending?' · Provisional':''}<small class="hours-origin">${hourSources(local,remote?.minutes||0)}</small></td></tr>`;
  }).join('');
- $('extra-normal').textContent=has?'Normales '+plain(totals.extra+remoteMinutes):'';
- $('extra-saturday').textContent=has?'Sábados '+plain(saturday.minutes):'';
+ $('extra-presential').textContent=has?'Presenciales '+plain(totals.extra):'';
+ $('extra-remote').hidden=!remoteMinutes;
+ $('extra-remote').textContent=remoteMinutes?'Remoto '+plain(remoteMinutes):'';
+ $('extra-saturday').textContent=has?'Sábados '+plain(saturday.minutes+remoteSaturdayMinutes):'';
+ const discounts=totals.late+totals.early;
+ $('extra-discounts').hidden=!discounts;
+ $('extra-discounts').textContent=discounts?'Descuentos −'+plain(discounts):'';
  $('ordinary-origin').textContent=has?hourSources(totals.extra,remoteMinutes):'';
  const pendingRemote=remoteMonth.filter(day=>day.pending).length;
  $('remote-month-note').hidden=!pendingRemote;
@@ -98,7 +105,7 @@ function render(){const from=$('from').value,to=$('to').value,has=rows.length>0|
  $('holiday-coverage').hidden = hasHolidayCalendar(from);
  $('period-title').textContent=from===to?monthLabel(from):`${monthLabel(from)} a ${monthLabel(to)}`;
  $('coverage').textContent=has?`${rows.length} ${rows.length===1?'día registrado':'días registrados'}${rows.some(r=>r.ongoing)?' · Hoy, en curso':''}`:source==='lenox'?'Lenox no muestra marcaciones en el período consultado.':'No hay marcaciones cargadas para este período.';
- for(const[id,n,sign]of[['extra-value',extraHours(),''],['late-value',totals.late,'−'],['early-value',totals.early,'−']])$(id).innerHTML=has?duration(n,sign):'—';
+ for(const[id,n,sign]of[['late-value',totals.late,'−'],['early-value',totals.early,'−']])$(id).innerHTML=has?duration(n,sign):'—';
  const combinedNet=netHours();
  $('net-value').innerHTML=has?`${combinedNet>0?'+':combinedNet<0?'−':''}${duration(Math.abs(combinedNet))}`:'—';$('net-value').style.color=combinedNet<0?'var(--balance-negative)':'var(--balance-positive)';
  const nonworking = rows.filter(r=>r.dayType==='nonworking');
@@ -259,20 +266,20 @@ function renderSalary(){
  if(!category||!hireDate){$('salary-status').textContent='Elegí tu categoría y fecha de ingreso para calcular.';return}
  try{
  const lateCount=rows.filter(r=>!r.saturday&&r.late>0).length,earlyCount=rows.filter(r=>!r.saturday&&r.early>0).length;
- const r=salaryEstimate({month:$('from').value,category,hireDate:hireDate+'-01',netMinutes:totals.net||0,nonworkingMinutes:Math.min(totals.extra||0,nonworkingExtras()),saturdayMinutes:saturday.minutes||0,holidayMinutes:holiday.minutes||0,remoteMinutes,remoteHolidayMinutes,saturdayMultiplier,lateCount,earlyCount,hasAttendance:rows.length>0&&(source==='lenox'||rows.some(r=>r.manual)),scales:wageScales});
+ const r=salaryEstimate({month:$('from').value,category,hireDate:hireDate+'-01',netMinutes:totals.net||0,nonworkingMinutes:Math.min(totals.extra||0,nonworkingExtras()),saturdayMinutes:saturday.minutes||0,holidayMinutes:holiday.minutes||0,remoteMinutes,remoteSaturdayMinutes,remoteHolidayMinutes,saturdayMultiplier,lateCount,earlyCount,hasAttendance:rows.length>0&&(source==='lenox'||rows.some(r=>r.manual)),scales:wageScales});
  const money=n=>n.toLocaleString('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:2,maximumFractionDigits:2});
  const payEntries=paySettings()[r.month]||[];
  const adjusted=applyPayAdjustments(r.total,payEntries);
  renderPayAdjustments(payEntries,money);
- $('salary-result').hidden=false;$('salary-total').textContent=money(adjusted.total);$('salary-total-label').textContent=r.hasAttendance?'Total estimado':(remoteMinutes||remoteHolidayMinutes)?'Subtotal con extras remotas':'Subtotal sin asistencia';
+ $('salary-result').hidden=false;$('salary-total').textContent=money(adjusted.total);$('salary-total-label').textContent=r.hasAttendance?'Total estimado':(remoteMinutes||remoteSaturdayMinutes||remoteHolidayMinutes)?'Subtotal con extras remotas':'Subtotal sin asistencia';
  $('salary-month').textContent=monthLabel(r.month);$('salary-scale').textContent=(r.carried?'Última escala disponible: ':'Escala: ')+monthLabel(r.scaleMonth)+(r.method==='photo'?' · Foto revisada por vos':'');
  for(const[id,url]of [['salary-source',r.source],['salary-table',r.image]]){$(id).hidden=r.method==='photo';try{const parsed=new URL(url);if(parsed.protocol==='https:'&&parsed.hostname==='fgb.org.ar')$(id).href=parsed.href}catch{}}
  $('salary-rate').textContent=money(r.rate)+' / h';
  $('salary-paid').value=payments[r.month]===undefined?'':String(payments[r.month]);const remaining=paymentBalance(adjusted.total,payments[r.month]||0);$('salary-remaining-label').textContent=remaining<0?'Cobrado de más':'Falta cobrar';$('salary-remaining').textContent=money(Math.abs(remaining));$('salary-remaining').style.color=remaining<0?'var(--red)':'var(--green)';
  const decimal=n=>n.toLocaleString('es-AR',{maximumFractionDigits:2});
  const unitHours=n=>decimal(n/60)+' h';
- const ordinaryNote='Normales '+plain(r.lenoxExtraMinutes+remoteMinutes)+(remoteMinutes?' (remoto '+plain(remoteMinutes)+')':'')+
-  ' · Sábados '+plain(r.paidSaturdayMinutes)+(r.paidSaturdayMinutes?' ×'+decimal(saturdayMultiplier):'');
+ const ordinaryNote='Presenciales '+plain(r.lenoxExtraMinutes)+(remoteMinutes?' · Remoto '+plain(remoteMinutes):'')+
+  ' · Sábados '+plain(r.paidSaturdayMinutes)+(remoteSaturdayMinutes?' (remoto '+plain(remoteSaturdayMinutes)+')':'')+(r.paidSaturdayMinutes?' ×'+decimal(saturdayMultiplier):'');
  const holidayMinutes=r.lenoxHolidayMinutes+remoteHolidayMinutes;
  const holidayNote=hourSources(r.lenoxHolidayMinutes,remoteHolidayMinutes);
  const entries=[
@@ -282,7 +289,7 @@ function renderSalary(){
   ['Antigüedad',money(r.seniorityRate)+' por año',decimal(r.years)+' años',r.seniority],
   ['Presentismo','25% · '+lateCount+' llegadas tarde · '+earlyCount+' salidas anticipadas',r.hasAttendance?(r.eligible?'1':'0'):'—',r.presentism],
  ];
- if(r.deductedMinutes)entries.push(['Descuento de saldo','Horas de Lenox a valor normal',unitHours(r.deductedMinutes),r.deduction]);
+ if(r.deductedMinutes)entries.push(['Descuento de saldo','Horas presenciales a valor normal',unitHours(r.deductedMinutes),r.deduction]);
  if(adjusted.additions)entries.push(['Adicionales','',String(payEntries.filter(entry=>entry.kind==='additional').length),adjusted.additions]);
  if(adjusted.installments)entries.push(['Cuotas','Descuentos',String(payEntries.filter(entry=>entry.kind==='installment').length),-adjusted.installments]);
  $('salary-identity').textContent=accountName;
@@ -308,8 +315,6 @@ function renderSalary(){
  }catch(e){$('salary-status').textContent=e.message}
 }
 function renderEnhancements(){
- const has=rows.length>0||extraOverrides[$('from').value]!==undefined||remoteMinutes>0;
- $('net-formula').textContent=has?`${plain(extraHours())} extra − ${plain(totals.late+totals.early)} descuentos = ${netHours()<0?'−':netHours()>0?'+':''}${plain(netHours())}`:'';
  const reviewCount=rows.filter(r=>reviewReason(r)).length;
  $('review-note').textContent=reviewCount?`${reviewCount} ${reviewCount===1?'día para revisar':'días para revisar'}. Se señalan fichajes sin salida y descuentos de 2 horas o más; pueden ser correctos. El saldo conserva las reglas habituales.`:'El detalle usa el primer y último fichaje de cada día.';
  if(extraOverrides[$('from').value]!==undefined)$('review-note').textContent+=' Extras del mes ajustadas manualmente. El detalle y el calendario conservan los minutos de cada fichaje; el ajuste figura en Resumen del Excel.';
@@ -374,7 +379,7 @@ $('update-now').addEventListener('click',()=>{
 setInterval(checkRelease,5*60*1000);document.addEventListener('visibilitychange',checkRelease);checkRelease();
 
 
-function openEdit(date=null){editing=date;const extra=date===null;$('edit-title').textContent=extra?'Horas extra de Lenox sin sábados':dateLabel(date);$('edit-marks-fields').hidden=extra;$('edit-extra-fields').hidden=!extra;$('edit-first').required=false;$('edit-hours').required=extra;$('edit-minutes').required=extra;const r=mergeCorrections(data,corrections).find(r=>r.date===date);$('edit-first').value=r?.first||'';$('edit-last').value=r?.last||'';$('edit-hours').value=Math.floor((totals.extra||0)/60);$('edit-minutes').value=(totals.extra||0)%60;$('edit-error').textContent='';$('edit-note').textContent=extra?'Ajuste temporal del mes. Se descartan los cambios al recargar o actualizar desde Lenox. No altera fichajes ni sábados.':'Corrección temporal: recalcula el resumen, sueldo y Excel. Se descarta al recargar o actualizar desde Lenox.';$('edit-dialog').showModal()}
+function openEdit(date=null){editing=date;const extra=date===null;$('edit-title').textContent=extra?'Horas extra presenciales sin sábados':dateLabel(date);$('edit-marks-fields').hidden=extra;$('edit-extra-fields').hidden=!extra;$('edit-first').required=false;$('edit-hours').required=extra;$('edit-minutes').required=extra;const r=mergeCorrections(data,corrections).find(r=>r.date===date);$('edit-first').value=r?.first||'';$('edit-last').value=r?.last||'';$('edit-hours').value=Math.floor((totals.extra||0)/60);$('edit-minutes').value=(totals.extra||0)%60;$('edit-error').textContent='';$('edit-note').textContent=extra?'Ajuste temporal del mes. Se descartan los cambios al recargar o actualizar desde Lenox. No altera fichajes ni sábados.':'Corrección temporal: recalcula el resumen, sueldo y Excel. Se descarta al recargar o actualizar desde Lenox.';$('edit-dialog').showModal()}
 $('edit-extra').addEventListener('click',()=>openEdit());
 $('tbody').addEventListener('click',event=>{const button=event.target.closest('[data-edit-day]');if(button)openEdit(button.dataset.editDay)});
 $('edit-form').addEventListener('submit',event=>{event.preventDefault();const previous={corrections,extraOverrides};try{if(editing===null){const n=Number($('edit-hours').value)*60+Number($('edit-minutes').value);if(!Number.isInteger(n)||Number($('edit-hours').value)<0||Number($('edit-minutes').value)<0||Number($('edit-minutes').value)>59||n>60000)throw Error('Ingresá horas y minutos válidos.');extraOverrides={...extraOverrides,[$('from').value]:n}}else{const candidate={...corrections,[editing]:{first:$('edit-first').value,last:$('edit-last').value}};mergeCorrections(data,candidate);corrections=candidate}renderMonths();compute();$('edit-dialog').close()}catch(e){corrections=previous.corrections;extraOverrides=previous.extraOverrides;$('edit-error').textContent=e.message}});

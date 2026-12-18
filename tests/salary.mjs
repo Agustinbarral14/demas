@@ -93,3 +93,13 @@ assert.equal(mixed.extraPaidHours,4);
 assert.equal(mixed.extraPay,43938.58);
 assert.equal(mixed.holidayPaidHours,6);
 assert.equal(mixed.holidayPay,76892.52);
+
+const joinedSaturday=salaryEstimate({...params,netMinutes:0,saturdayMinutes:60,remoteSaturdayMinutes:60,saturdayMultiplier:2});
+assert.equal(joinedSaturday.paidSaturdayMinutes,120);
+assert.equal(joinedSaturday.extraPaidHours,2);
+assert.equal(joinedSaturday.extraPay,25630.84);
+assert.equal(salaryEstimate({...params,netMinutes:0,saturdayMinutes:60,remoteSaturdayMinutes:60,saturdayMultiplier:2,hasAttendance:false}).extraPay,12815.42);
+const {remoteExtraGroup}=await import('../docs/remote.mjs');
+assert.equal(remoteExtraGroup('2026-12-12'),'saturday');
+assert.equal(remoteExtraGroup('2026-06-20'),'holiday');
+assert.equal(remoteExtraGroup('2026-12-24'),'ordinary');
