@@ -155,3 +155,171 @@ html[data-theme=dark] .holiday-balance{--holiday-ink:#ddcbfa;background:#392e4d;
  .balance-hero .amount{font-size:clamp(1.85rem,9vw,3.7rem)}
  .balance-hero .holiday-balance .amount{font-size:clamp(1.35rem,5.5vw,2.35rem)}
 }
+
+/* Balance, calendario y sueldo */
+:root{
+ --paper:#f4f6f7;
+ --surface:#ffffff;
+ --soft:#eef2f2;
+ --ink:#172724;
+ --muted:#536762;
+ --line:#dce5e1;
+ --accent:#236b57;
+ --accent-soft:#e6f2ec;
+ --focus:#2d8068;
+ --hero:#e8f4ee;
+ --hero-text:#145442;
+ --panel-shadow:0 4px 18px #19332d08;
+}
+html[data-theme=dark]{
+ --paper:#121b1c;
+ --surface:#1b2728;
+ --soft:#233334;
+ --ink:#edf5f2;
+ --muted:#aebfba;
+ --line:#344849;
+ --accent:#91d4b8;
+ --accent-soft:#233e38;
+ --focus:#a0e2c6;
+ --hero:#203c34;
+ --hero-text:#b5ecd4;
+ --panel-shadow:0 4px 18px #0002;
+}
+html[data-theme=dark] .primary{color:#132a22}
+body{font-family:Inter,'Segoe UI',system-ui,sans-serif;text-rendering:optimizeLegibility}
+.amount,.payment-box strong,.salary-hero>strong{font-family:inherit}
+
+.rail{padding-top:26px}
+.brand .mark{background:var(--accent);color:var(--surface);width:2.3rem;height:2.3rem;border-radius:11px}
+.brand .mark svg{width:1.62rem;height:1.62rem}
+.rail nav{margin-top:2.9rem;gap:.35rem}
+.nav-link,#salary-open{min-height:44px;border-radius:9px}
+.toolbar{margin-bottom:1rem}
+.page-title h2{font-size:clamp(1.55rem,3vw,2.5rem);letter-spacing:-.055em;line-height:1.08;margin:0;font-weight:700}
+.period{border-radius:10px;box-shadow:var(--panel-shadow)}
+.connection-status{
+ padding:.65rem .85rem;margin-bottom:1.35rem;border:1px solid var(--line);
+ border-radius:12px;background:var(--surface);gap:.65rem;
+}
+#source-title{font-size:.81rem}
+#data-status{font-size:.73rem}
+#refresh{min-height:36px;color:var(--accent);border-color:var(--line)}
+.primary,.secondary{border-radius:9px}
+.summary-grid{
+ grid-template-columns:minmax(0,1fr) minmax(185px,.34fr);
+ grid-template-rows:auto auto;gap:.8rem;background:none;
+ border:0;padding:0;min-height:auto;margin-bottom:1.35rem;
+}
+.summary-grid .hero{
+ grid-column:1;grid-row:1/3;justify-content:center;
+ min-height:240px;padding:clamp(1.1rem,2.1vw,2rem);
+ border-radius:19px;border:1px solid #225747;
+ background:linear-gradient(125deg,#11382e,#194c3e 78%,#225847);
+ --balance-positive:#d0f6e4;--balance-negative:#ffccd4;
+ --balance-label:#f0fff8;--balance-muted:#bcddcf;
+ box-shadow:0 12px 26px #123c3026;
+}
+html[data-theme=dark] .summary-grid .hero{
+ background:linear-gradient(125deg,#173d34,#205345);
+ border-color:#35675a;
+}
+.balance-hero .card-head{font-size:clamp(1.25rem,2.2vw,1.85rem);color:var(--balance-label);padding:0;margin:0 0 1rem}
+.balance-hours{grid-template-columns:minmax(0,1.48fr) minmax(0,1fr);gap:clamp(.55rem,2vw,1.65rem)}
+.balance-hour{padding:.55rem 0}
+.balance-hour h3{font-size:clamp(.82rem,1.4vw,1.01rem);color:var(--balance-muted)}
+.balance-hero .amount{font-size:clamp(2.15rem,5.35vw,5.3rem);letter-spacing:-.085em;margin:.35rem 0 .65rem;font-weight:700}
+.balance-hero .amount .unit{font-size:.39em;font-weight:550;margin-inline:.12em}
+.balance-hour .hours-origin{font-size:clamp(.72rem,1vw,.83rem);line-height:1.5}
+.holiday-balance{padding:.8rem clamp(.65rem,1.9vw,1.25rem);border-radius:14px;border-color:#ded0ef;background:#f3eafa}
+.holiday-balance h3{font-size:clamp(.72rem,1.1vw,.91rem);color:var(--holiday-ink)}
+.balance-hero .holiday-balance .amount{font-size:clamp(1.35rem,3vw,2.75rem);letter-spacing:-.055em;margin:.38rem 0 .5rem}
+.summary-grid .side{
+ grid-column:2;margin:0;padding:.85rem 1rem;border:1px solid var(--line);
+ min-height:0;background:var(--surface);border-radius:15px;box-shadow:var(--panel-shadow);
+}
+.summary-grid .red{grid-row:1}
+.summary-grid .orange{grid-row:2}
+.summary-grid .side .card-head{font-size:.8rem;font-weight:650;white-space:normal}
+.summary-grid .side .amount{font-size:clamp(1.5rem,2.8vw,2.25rem);margin:.25rem 0;font-weight:650}
+.summary-grid .side .caption{font-size:.72rem}
+.summary-grid .occurrence{margin-top:.55rem;padding-top:.45rem;min-height:26px;font-size:.72rem}
+
+.month-layout{gap:1rem;grid-template-columns:minmax(0,1fr) minmax(203px,.32fr)}
+.calendar-panel,.extra-panel,.schedule-panel,.details{
+ border:1px solid var(--line);border-radius:16px;box-shadow:var(--panel-shadow);
+}
+.calendar-panel{padding:clamp(.85rem,1.9vw,1.4rem)}
+.calendar-heading h2,.extra-panel h2,.salary-report h3{font-size:clamp(1.02rem,1.5vw,1.25rem);letter-spacing:-.027em}
+.calendar-legend{display:flex;flex-wrap:wrap;gap:.3rem .68rem;font-size:.69rem;color:var(--muted);justify-content:flex-end}
+.calendar-legend span{display:inline-flex;align-items:center;gap:.28rem}
+.calendar-legend span::before{content:'';width:.44rem;height:.44rem;border-radius:50%;background:var(--green)}
+.calendar-legend .legend-discount::before{background:var(--red)}
+.calendar-legend .legend-holiday::before{background:var(--violet)}
+.weekdays{font-size:.74rem;font-weight:650}
+.day{border-radius:8px;min-height:64px;height:auto;gap:.3rem;border-color:var(--line)}
+.day-number{font-size:.69rem;font-weight:650}
+.day strong{font-variant-numeric:tabular-nums;font-size:.75rem}
+.day.holiday{background:#f3ebf9;border-color:#e9dbf4;color:#6a458e}
+.day.saturday{background:var(--accent-soft);color:var(--accent)}
+html[data-theme=dark] .day.holiday{background:#362c49;border-color:#4d3d63;color:#dbc5f4}
+html[data-theme=dark] .day.saturday{background:var(--accent-soft);color:var(--accent)}
+.day.no-marks{background:transparent;border-color:var(--line);color:var(--muted)}
+.day.today{border-color:var(--focus)}
+.extra-panel h2{margin-bottom:.65rem}
+.formula-detail summary{text-decoration:none}
+.extra-panel .formula-detail{color:var(--ink);font-size:.8rem}
+.remote-tools .secondary{width:100%;text-align:left}
+#holiday-card{background:#f6effa;color:#634285}
+html[data-theme=dark] #holiday-card{background:#372d4a;color:#ddcbfa}
+.details-head .note{color:var(--muted)}
+
+.salary-dialog-head{border-bottom:1px solid var(--line);margin-bottom:1.1rem}
+.salary-content .field{font-size:.8rem}
+.salary-hero{
+ color:#f4fff9;background:linear-gradient(120deg,#123b31,#1b5040);
+ text-align:left;padding:1rem 1.15rem;border-radius:14px;
+}
+.salary-hero>strong{color:#d0f6e4;font-weight:700;font-size:clamp(1.8rem,5vw,2.8rem);margin:.15rem 0}
+.salary-hero p,.salary-hero small,.salary-hero>b{color:#c6e4d7}
+.salary-hero p{margin:.3rem 0}
+.salary-hero>span{font-weight:650}
+.salary-report .table-scroll{border:1px solid var(--line);border-radius:12px}
+.salary-meta{
+ grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:.4rem;
+ background:none;border:0;
+}
+.salary-meta div{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:.55rem .65rem}
+.salary-report tfoot{color:var(--accent)}
+.salary-adjustments{background:var(--paper)}
+.salary-adjustments summary{font-weight:650}
+.salary-pdf{border-color:var(--accent);color:var(--accent)}
+
+@media(max-width:980px) and (min-width:761px){
+ .brand .mark{width:2rem;height:2rem}
+}
+@media(max-width:760px){
+ .rail{padding:0 12px;height:62px;gap:.6rem}
+ .brand .mark{width:1.85rem;height:1.85rem}
+ .brand .mark svg{width:1.3rem;height:1.3rem}
+ .rail nav{margin:0 0 0 auto}
+ .wrap{padding:1rem .8rem}
+ .toolbar{gap:.5rem}
+ .connection-status{margin-bottom:.9rem}
+ #data-status{font-size:.67rem}
+ .summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto;gap:.55rem}
+ .summary-grid .hero{grid-column:1/-1;grid-row:1;min-height:0;padding:1rem .8rem .95rem}
+ .summary-grid .red{grid-column:1;grid-row:2}
+ .summary-grid .orange{grid-column:2;grid-row:2}
+ .summary-grid .side{padding:.65rem .65rem}
+ .summary-grid .side .card-head{font-size:.73rem}
+ .balance-hero .amount{font-size:clamp(2rem,10vw,4.2rem)}
+ .balance-hero .holiday-balance .amount{font-size:clamp(1.3rem,6vw,2.45rem)}
+ .calendar-heading{align-items:flex-start}
+ .calendar-legend{gap:.22rem .4rem;font-size:.61rem}
+ .day{min-height:59px;padding:6px 4px}
+ .day strong{font-size:.67rem}
+ .day .remote-day{font-size:.59rem;line-height:1.2}
+ .month-aside{grid-template-columns:1fr}
+ .salary-dialog-head{padding:1rem}
+ .salary-content{padding:0 1rem 1rem}
+}

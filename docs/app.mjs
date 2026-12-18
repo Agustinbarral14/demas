@@ -6,7 +6,7 @@ import {salaryEstimate,DEFAULT_SATURDAY_MULTIPLIER,NATIONAL_HOLIDAY_MULTIPLIER,v
 import {readWagePhoto} from './wage-photo.mjs?v=0.6.0';
 import {registeredMonths,neighboringMonth,monthDays} from './calendar.mjs?v=0.6.5';
 import {makeXlsx} from './export.mjs?v=0.6.12';
-import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.13';
+import {APP_VERSION,MIN_CONNECTOR,compareVersions,reviewReason} from './release.mjs?v=0.6.14';
 let salaryPdfReport=null;
 const RESUME_KEY='demas-update-resume';let connectorVersion=null,releaseInfo=null;
 import {monthNames,validMonth,minutes,localDate,parseMarks,calculate,automaticSyncDue} from './core.mjs?v=0.6.5';
@@ -123,11 +123,11 @@ function render(){const from=$('from').value,to=$('to').value,has=rows.length>0|
  const compact=n=>Math.abs(n)>=60?Math.floor(Math.abs(n)/60)+' h'+(Math.abs(n)%60?' '+Math.abs(n)%60:''):Math.abs(n)+' min';
  $('chart').innerHTML='<span class="calendar-spacer" style="grid-column:span '+offset+'" '+(!offset?'hidden':'')+'></span>'+chartRows.map(r=>{
   const value=r.dayType==='holiday'?r.holidayMinutes||0:r.saturday?r.saturdayMinutes:r.before+r.after-r.late-r.early;
-  const tone=r.saturday||r.dayType==='holiday'?'saturday':value<0?'minus':value>0?'plus':'neutral';
+  const tone=r.dayType==='holiday'?'holiday':r.saturday?'saturday':value<0?'minus':value>0?'plus':'neutral';
   const remote=remoteDays.get(r.date);
   const remoteLabel=remote?plain(remote.minutes)+(remote.pending?' · Pendiente':''):'';
   const text=dateLabel(r.date)+(r.dayType==='holiday'?' · Feriado nacional':r.dayType==='nonworking'?' · Día no laborable':'')+(r.hasMarks?' · '+r.first+' a '+(r.last||'pendiente')+' · '+(r.dayType==='holiday'?'Horas de feriado: ':r.saturday?'Extras de sábado: ':'Saldo: ')+(value<0?'−':value>0?'+':'')+compact(value)+(r.pending?' · Provisional':''):'')+(remote?' · Fichaje remoto: '+remoteLabel:r.hasMarks?'':' · Sin fichajes');
-  return '<button type="button" class="day '+tone+(r.hasMarks||remote?'':' no-marks')+(r.date===localDate()?' today':'')+'" data-calendar-day="'+r.date+'" aria-label="'+text+'" data-tooltip="'+text+'"><span class="day-number">'+Number(r.date.slice(8))+'</span><strong>'+(r.hasMarks?(r.pending?(r.ongoing?'En curso':'Pendiente'):(value<0?'−':value>0&&!r.saturday&&r.dayType!=='holiday'?'+':'')+compact(value)):(remote?'':'—'))+'</strong>'+(remote?'<small class="remote-day">Fichaje remoto · '+remoteLabel+'</small>':'')+'</button>';
+  return '<button type="button" class="day '+tone+(r.hasMarks||remote?'':' no-marks')+(r.date===localDate()?' today':'')+'" data-calendar-day="'+r.date+'" aria-label="'+text+'" data-tooltip="'+text+'"><span class="day-number">'+Number(r.date.slice(8))+'</span><strong>'+(r.hasMarks?(r.pending?(r.ongoing?'En curso':'Pendiente'):(value<0?'−':value>0&&!r.saturday&&r.dayType!=='holiday'?'+':'')+compact(value)):(remote?'':'—'))+'</strong>'+(remote?'<small class="remote-day">Remoto '+balanceTime(remote.minutes)+(remote.pending?' · Pendiente':'')+'</small>':'')+'</button>';
  }).join('');
  $('extra-adjusted').hidden=extraOverrides[from]===undefined;$('edit-extra').disabled=false;
  $('chart-foot').classList.toggle('hidden',!has);$('clear-data').classList.toggle('hidden',!data.length&&!remoteDays.size);renderTable();renderEnhancements();renderSalary();

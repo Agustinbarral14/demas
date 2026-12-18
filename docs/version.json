@@ -1,5 +1,5 @@
 {
-  "version": "0.6.13",
+  "version": "0.6.14",
   "minimumConnectorVersion": "0.3.6",
-  "message": "Saldo de horas más visible y extras de feriados en violeta."
+  "message": "Nuevo diseño del balance, calendario y resumen de sueldo."
 }
